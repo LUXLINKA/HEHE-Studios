@@ -1,0 +1,6 @@
+{
+  "name": "Kesäjärvi",
+  "description": "Open-world Finnish summer driving and project car game with a vast terrain, circular ring highway, winding inner dirt paths, village shop, homestead garage, detailed wind-animated forests, and high-quality procedural shaders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
