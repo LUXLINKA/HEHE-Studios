@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Check, Download, RotateCcw, Upload, X } from 'lucide-react';
 import { CAR_PARTS, PAINT_SWATCHES, PartId, SATSUMA_PARTS, SatsumaPartId } from '../game/types';
 
 interface ServicePaperModalProps {
@@ -11,6 +11,9 @@ interface ServicePaperModalProps {
   installedParts: PartId[];
   satsumaParts: SatsumaPartId[];
   inventoryParts: SatsumaPartId[];
+  satsumaSkinEnabled: boolean;
+  satsumaSkinUrl: string;
+  satsumaSkinName: string;
   paintId: string;
   vehicleW12: boolean;
   vehicleGripTires: boolean;
@@ -23,6 +26,9 @@ interface ServicePaperModalProps {
   onToggleInstallPart: (partId: PartId) => void;
   onBuySatsumaPart: (partId: SatsumaPartId) => void;
   onInstallSatsumaPart: (partId: SatsumaPartId) => void;
+  onToggleSatsumaSkin: () => void;
+  onUploadSatsumaSkin: (dataUrl: string, fileName: string) => void;
+  onResetSatsumaSkin: () => void;
   onBuyPaint: (paintId: string) => void;
   onBuyW12: () => void;
   onBuyGripTires: () => void;
@@ -41,6 +47,9 @@ export function ServicePaperModal({
   installedParts,
   satsumaParts,
   inventoryParts,
+  satsumaSkinEnabled,
+  satsumaSkinUrl,
+  satsumaSkinName,
   paintId,
   vehicleW12,
   vehicleGripTires,
@@ -53,6 +62,9 @@ export function ServicePaperModal({
   onToggleInstallPart,
   onBuySatsumaPart,
   onInstallSatsumaPart,
+  onToggleSatsumaSkin,
+  onUploadSatsumaSkin,
+  onResetSatsumaSkin,
   onBuyPaint,
   onBuyW12,
   onBuyGripTires,
@@ -64,6 +76,20 @@ export function ServicePaperModal({
   const [checkFuel, setCheckFuel] = useState(false);
   const [checkRepair, setCheckRepair] = useState(false);
   const [selectedParts, setSelectedParts] = useState<PartId[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSkinUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onUploadSatsumaSkin(reader.result, file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   const fuelCost = Math.max(0, Math.round((100 - fuel) * 1.1));
   const repairCost = engineHealth < 100 ? Math.max(40, Math.round((100 - engineHealth) * 2.2)) : 0;
@@ -228,6 +254,73 @@ export function ServicePaperModal({
                     </div>
                   );
                 })}
+                {mode === 'satsuma' && (
+                  <div className="mt-3 pt-3 border-t border-dashed border-[#66635a]/60 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] tracking-[0.18em] uppercase text-[#66635a] font-bold">
+                        Satsuma UV Skin Template
+                      </span>
+                      <button
+                        onClick={onToggleSatsumaSkin}
+                        className={`px-2 py-0.5 text-[10px] font-bold border cursor-pointer ${
+                          satsumaSkinEnabled
+                            ? 'border-[#2d6a3e] bg-[#2d6a3e]/15 text-[#2d6a3e]'
+                            : 'border-[#66635a] text-[#66635a]'
+                        }`}
+                      >
+                        {satsumaSkinEnabled ? 'SKIN ON' : 'SKIN OFF'}
+                      </button>
+                    </div>
+                    <div className="flex items-start gap-3 p-2 rounded border border-[#2a2d32]/25 bg-black/5">
+                      <img
+                        src={satsumaSkinUrl}
+                        alt="Satsuma UV body skin template"
+                        className="w-24 h-24 object-contain bg-[#111317] rounded border border-black/30 shrink-0"
+                      />
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <div className="text-[10px] font-semibold truncate text-[#1a1c20]" title={satsumaSkinName}>
+                          Active: {satsumaSkinName}
+                        </div>
+                        <p className="text-[10px] text-[#55524a] leading-snug">
+                          Mapped onto Satsuma hood, roof, doors, fenders, front &amp; rear panels. Upload any painted version of this template!
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <button
+                            onClick={() => fileInputRef.current?.click()}
+                            className="px-2 py-1 text-[10px] font-bold border border-[#1b4a80] text-[#1b4a80] hover:bg-[#1b4a80] hover:text-white cursor-pointer flex items-center gap-1"
+                          >
+                            <Upload className="w-3 h-3" />
+                            <span>Upload PNG</span>
+                          </button>
+                          <a
+                            href={satsumaSkinUrl}
+                            download="satsuma_template.png"
+                            className="px-2 py-1 text-[10px] font-bold border border-[#2a2d32] text-[#2a2d32] hover:bg-[#2a2d32] hover:text-[#f3ebd6] flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Download</span>
+                          </a>
+                          {satsumaSkinName !== 'template_80b49b6a.png' && (
+                            <button
+                              onClick={onResetSatsumaSkin}
+                              className="px-2 py-1 text-[10px] font-bold border border-[#8f241f] text-[#8f241f] hover:bg-[#8f241f] hover:text-white cursor-pointer flex items-center gap-1"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Reset</span>
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleSkinUpload}
+                          className="hidden"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </>
             )}
             {/* Fuel service */}

@@ -406,6 +406,9 @@ export interface HudSnapshot {
   installedParts: PartId[];
   satsumaParts: SatsumaPartId[];
   inventoryParts: SatsumaPartId[];
+  satsumaSkinEnabled: boolean;
+  satsumaSkinUrl: string;
+  satsumaSkinName: string;
   paintId: string;
   completedJobs: string[];
   notification: string | null;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ProceduralTexturePack } from './textures';
 import { PAINT_SWATCHES, PartId, SatsumaPartId, VehicleKind } from './types';
+import { SATSUMA_TEMPLATE_URL, SatsumaSkinTextures, loadSatsumaSkinTextures } from './satsumaSkin';
 
 export interface VehicleRig {
   id: string;
@@ -33,6 +34,8 @@ export interface VehicleRig {
   setGtWheels?: (enabled: boolean) => void;
   setGtSteering?: (enabled: boolean) => void;
   setGtSkin?: (enabled: boolean) => void;
+  setSkinEnabled?: (enabled: boolean) => void;
+  setSkinUrl?: (url: string | null) => void;
   setHeadlights: (on: boolean) => void;
   setBraking: (on: boolean) => void;
   updateVisuals: (dt: number, steerAngle: number, wheelSpin: number, pitch: number, roll: number, hoodOpen: boolean) => void;
@@ -231,6 +234,72 @@ export function createVehicle(
     map: kind === 'rusty' ? texPack.rustPatina : null,
   });
   paintMaterials.push(mainPaint);
+
+  // Per-panel materials for Satsuma UV template skinning (defaults to user-provided template_80b49b6a.png)
+  const isSatsuma = kind === 'satsuma';
+  let satsumaSkinEnabled = isSatsuma;
+  let satsumaSkinTextures: SatsumaSkinTextures | null = null;
+  let satsumaUsingCustomSkin = false;
+  let satsumaCurrentColorHex = colorHex;
+  const satsumaPanelMats = isSatsuma
+    ? {
+        left: mainPaint.clone(),
+        right: mainPaint.clone(),
+        hood: mainPaint.clone(),
+        roof: mainPaint.clone(),
+        front: mainPaint.clone(),
+        rear: mainPaint.clone(),
+      }
+    : null;
+  if (satsumaPanelMats) {
+    Object.values(satsumaPanelMats).forEach((m) => paintMaterials.push(m));
+  }
+  const applySatsumaSkinMaps = () => {
+    if (!satsumaPanelMats) return;
+    if (satsumaSkinEnabled && satsumaSkinTextures) {
+      satsumaPanelMats.left.map = satsumaSkinTextures.leftSide;
+      satsumaPanelMats.right.map = satsumaSkinTextures.rightSide;
+      satsumaPanelMats.hood.map = satsumaSkinTextures.hood;
+      satsumaPanelMats.roof.map = satsumaSkinTextures.roof;
+      satsumaPanelMats.front.map = satsumaSkinTextures.front;
+      satsumaPanelMats.rear.map = satsumaSkinTextures.rear;
+      if (satsumaUsingCustomSkin) {
+        Object.values(satsumaPanelMats).forEach((m) => m.color.set('#ffffff'));
+      } else {
+        Object.values(satsumaPanelMats).forEach((m) => m.color.set(satsumaCurrentColorHex));
+      }
+    } else {
+      Object.values(satsumaPanelMats).forEach((m) => {
+        m.map = null;
+        m.color.set(satsumaCurrentColorHex);
+      });
+    }
+    Object.values(satsumaPanelMats).forEach((m) => {
+      m.needsUpdate = true;
+    });
+  };
+  const disposeSatsumaSkinTextures = (tex: SatsumaSkinTextures | null) => {
+    if (!tex) return;
+    tex.leftSide.dispose();
+    tex.rightSide.dispose();
+    tex.hood.dispose();
+    tex.roof.dispose();
+    tex.front.dispose();
+    tex.rear.dispose();
+  };
+  const loadSkinForSatsuma = (url: string | null) => {
+    if (!isSatsuma) return;
+    const targetUrl = url || SATSUMA_TEMPLATE_URL;
+    satsumaUsingCustomSkin = Boolean(url);
+    loadSatsumaSkinTextures(targetUrl, (textures) => {
+      disposeSatsumaSkinTextures(satsumaSkinTextures);
+      satsumaSkinTextures = textures;
+      applySatsumaSkinMaps();
+    });
+  };
+  if (isSatsuma) {
+    loadSkinForSatsuma(null);
+  }
 
   const chromeMat = new THREE.MeshStandardMaterial({
     color: kind === 'rusty' ? 0x7b7268 : 0xe4e8ec,
@@ -852,13 +921,26 @@ export function createVehicle(
     const chassisBase = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.22, 3.84), trimBlackMat);
     chassisBase.position.set(0, 0.42, 0);
     chassisBase.castShadow = true;
-    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.54, 3.88), mainPaint);
+    const lowerBodyMat: THREE.Material | THREE.Material[] = satsumaPanelMats
+      ? [
+          satsumaPanelMats.left,
+          satsumaPanelMats.right,
+          mainPaint,
+          mainPaint,
+          satsumaPanelMats.front,
+          satsumaPanelMats.rear,
+        ]
+      : mainPaint;
+    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.54, 3.88), lowerBodyMat);
     lowerBody.position.set(0, 0.72, 0);
     lowerBody.castShadow = true;
     lowerBody.receiveShadow = true;
+    const roofMat: THREE.Material | THREE.Material[] = satsumaPanelMats
+      ? [mainPaint, mainPaint, satsumaPanelMats.roof, mainPaint, mainPaint, mainPaint]
+      : mainPaint;
     const cabinRoof = new THREE.Mesh(
       new THREE.BoxGeometry(1.52, 0.095, kind === 'ruscko' ? 2.68 : 2.02),
-      mainPaint
+      roofMat
     );
     cabinRoof.position.set(0, 1.54, kind === 'ruscko' ? -0.66 : -0.34);
     cabinRoof.castShadow = true;
@@ -1002,7 +1084,10 @@ export function createVehicle(
 
     hoodPivot = new THREE.Group();
     hoodPivot.position.set(0, 1.0, 0.72);
-    const hoodPanel = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.06, 1.2), mainPaint);
+    const hoodMat: THREE.Material | THREE.Material[] = satsumaPanelMats
+      ? [mainPaint, mainPaint, satsumaPanelMats.hood, mainPaint, mainPaint, mainPaint]
+      : mainPaint;
+    const hoodPanel = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.06, 1.2), hoodMat);
     hoodPanel.position.set(0, 0, 0.6);
     hoodPanel.castShadow = true;
     const hoodLine = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.015, 1.12), chromeMat);
@@ -1284,7 +1369,22 @@ export function createVehicle(
     accel,
     setPaint: (paintId: string) => {
       const sw = PAINT_SWATCHES.find((p) => p.id === paintId) ?? PAINT_SWATCHES[0];
-      paintMaterials.forEach((m) => m.color.set(sw.hex));
+      satsumaCurrentColorHex = sw.hex;
+      if (satsumaPanelMats && satsumaSkinEnabled && satsumaUsingCustomSkin) {
+        mainPaint.color.set(sw.hex);
+        Object.values(satsumaPanelMats).forEach((m) => m.color.set('#ffffff'));
+      } else {
+        paintMaterials.forEach((m) => m.color.set(sw.hex));
+      }
+    },
+    setSkinEnabled: (enabled: boolean) => {
+      if (!isSatsuma) return;
+      satsumaSkinEnabled = enabled;
+      applySatsumaSkinMaps();
+    },
+    setSkinUrl: (url: string | null) => {
+      if (!isSatsuma) return;
+      loadSkinForSatsuma(url);
     },
     setInstalledParts: (parts: PartId[]) => {
       if (roofRackGroup) roofRackGroup.visible = parts.includes('roof_rack');

@@ -108,6 +108,9 @@ const INITIAL_SNAPSHOT: HudSnapshot = {
   installedParts: [],
   satsumaParts: [],
   inventoryParts: [],
+  satsumaSkinEnabled: true,
+  satsumaSkinUrl: '/assets/aistudio/template_80b49b6a.png',
+  satsumaSkinName: 'template_80b49b6a.png',
   paintId: 'ochre',
   completedJobs: [],
   notification: null,
@@ -846,6 +849,9 @@ export function App() {
           installedParts={snap.installedParts}
           satsumaParts={snap.satsumaParts}
           inventoryParts={snap.inventoryParts}
+          satsumaSkinEnabled={snap.satsumaSkinEnabled}
+          satsumaSkinUrl={snap.satsumaSkinUrl}
+          satsumaSkinName={snap.satsumaSkinName}
           paintId={snap.paintId}
           vehicleW12={snap.vehicleW12}
           vehicleGripTires={snap.vehicleGripTires}
@@ -858,6 +864,9 @@ export function App() {
           onToggleInstallPart={(id) => engineRef.current?.toggleInstallPart(id)}
           onBuySatsumaPart={(id) => engineRef.current?.buySatsumaPart(id)}
           onInstallSatsumaPart={(id) => engineRef.current?.installSatsumaPart(id)}
+          onToggleSatsumaSkin={() => engineRef.current?.toggleSatsumaSkin()}
+          onUploadSatsumaSkin={(url, name) => engineRef.current?.uploadSatsumaSkin(url, name)}
+          onResetSatsumaSkin={() => engineRef.current?.resetSatsumaSkin()}
           onBuyPaint={(id) => engineRef.current?.buyPaint(id)}
           onBuyW12={() => engineRef.current?.buyW12Engine()}
           onBuyGripTires={() => engineRef.current?.buyGripTires()}

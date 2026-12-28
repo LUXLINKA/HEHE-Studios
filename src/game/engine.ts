@@ -29,6 +29,7 @@ import {
   WeatherMode,
   isPlaneKind,
 } from './types';
+import { SATSUMA_TEMPLATE_URL, loadSavedSatsumaSkin, saveSatsumaSkin } from './satsumaSkin';
 import {
   AIRPORTS,
   APARTMENT_INTERIOR,
@@ -368,6 +369,12 @@ export class SummerCarEngine {
   private musicTrack: MusicTrackId = 'off';
   private lastLodCamX = 99999;
   private lastLodCamZ = 99999;
+
+  // Satsuma UV body skin template state (defaults to attached template_80b49b6a.png)
+  private satsumaSkinEnabled = true;
+  private satsumaSkinUrl: string = loadSavedSatsumaSkin().dataUrl || SATSUMA_TEMPLATE_URL;
+  private satsumaSkinName: string = loadSavedSatsumaSkin().fileName || 'template_80b49b6a.png';
+  private satsumaHasCustomSkin = Boolean(loadSavedSatsumaSkin().dataUrl);
 
   // Sisu Boxing Studio live bout betting state
   private boxingState: BoxingState = {
@@ -880,6 +887,10 @@ export class SummerCarEngine {
       }
       if (sp.id === 'satsuma') {
         rig.setSatsumaParts?.(this.progress.satsumaParts);
+        rig.setSkinEnabled?.(this.satsumaSkinEnabled);
+        if (this.satsumaHasCustomSkin) {
+          rig.setSkinUrl?.(this.satsumaSkinUrl);
+        }
       }
       if (!plane) {
         rig.setW12?.(Boolean(this.progress.vehicleW12?.[sp.id]));
@@ -3707,6 +3718,41 @@ export class SummerCarEngine {
     this.emitSnapshot();
   }
 
+  public toggleSatsumaSkin(): void {
+    this.satsumaSkinEnabled = !this.satsumaSkinEnabled;
+    const sat = this.vehicles.find((vv) => vv.rig.kind === 'satsuma');
+    sat?.rig.setSkinEnabled?.(this.satsumaSkinEnabled);
+    this.showToast(this.satsumaSkinEnabled ? 'Satsuma skin template enabled!' : 'Satsuma skin switched to solid paint.');
+    this.emitSnapshot();
+  }
+
+  public uploadSatsumaSkin(dataUrl: string, fileName: string): void {
+    this.satsumaSkinEnabled = true;
+    this.satsumaSkinUrl = dataUrl;
+    this.satsumaSkinName = fileName;
+    this.satsumaHasCustomSkin = true;
+    saveSatsumaSkin(dataUrl, fileName);
+    const sat = this.vehicles.find((vv) => vv.rig.kind === 'satsuma');
+    sat?.rig.setSkinEnabled?.(true);
+    sat?.rig.setSkinUrl?.(dataUrl);
+    this.sound.playWrench();
+    this.showToast(`Applied custom Satsuma skin: ${fileName}`);
+    this.emitSnapshot();
+  }
+
+  public resetSatsumaSkin(): void {
+    this.satsumaSkinEnabled = true;
+    this.satsumaSkinUrl = SATSUMA_TEMPLATE_URL;
+    this.satsumaSkinName = 'template_80b49b6a.png';
+    this.satsumaHasCustomSkin = false;
+    saveSatsumaSkin(null, null);
+    const sat = this.vehicles.find((vv) => vv.rig.kind === 'satsuma');
+    sat?.rig.setSkinEnabled?.(true);
+    sat?.rig.setSkinUrl?.(null);
+    this.showToast('Reset Satsuma skin to default template.');
+    this.emitSnapshot();
+  }
+
   public setTimeOfDay(tod: TimeOfDay): void {
     if (tod === 'morning') this.timeHours = 7.5;
     else if (tod === 'noon') this.timeHours = 12.5;
@@ -4766,6 +4812,9 @@ export class SummerCarEngine {
       installedParts: this.progress.installedParts,
       satsumaParts: this.progress.satsumaParts,
       inventoryParts: this.progress.inventoryParts,
+      satsumaSkinEnabled: this.satsumaSkinEnabled,
+      satsumaSkinUrl: this.satsumaSkinUrl,
+      satsumaSkinName: this.satsumaSkinName,
       paintId: this.progress.paintId,
       completedJobs: this.progress.completedJobs,
       notification: this.notification,
