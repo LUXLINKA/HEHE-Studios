@@ -1173,7 +1173,7 @@ export class SummerCarEngine {
           this.frameId = window.setTimeout(poll, 5);
         } else {
           if (sync) gl.deleteSync(sync);
-          this.frameId = window.setTimeout(() => this.tick(), 80);
+          this.frameId = window.setTimeout(() => this.tick(), 16);
         }
       };
       this.frameId = window.setTimeout(poll, 5);
