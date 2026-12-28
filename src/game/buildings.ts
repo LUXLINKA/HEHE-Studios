@@ -937,8 +937,8 @@ export function buildWorldBuildings(texPack: ProceduralTexturePack): WorldBuildi
   const roofMat = new THREE.MeshStandardMaterial({ map: texPack.roofTin, roughness: 0.48, metalness: 0.42 });
   const concreteMat = new THREE.MeshStandardMaterial({ map: texPack.concrete, roughness: 0.92 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xeee9dc, roughness: 0.76 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x354d5e, roughness: 0.1, metalness: 0.25, envMapIntensity: 1.4 });
-  const doorGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x8db6cf, transparent: true, opacity: 0.45, roughness: 0.08 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x354d5e, roughness: 0.12, metalness: 0.35 });
+  const doorGlassMat = new THREE.MeshStandardMaterial({ color: 0x8db6cf, transparent: true, opacity: 0.45, roughness: 0.1 });
   const warmWindowMat = new THREE.MeshStandardMaterial({
     color: 0xffe4a0,
     emissive: 0xffb84d,
@@ -1341,7 +1341,7 @@ export function buildWorldBuildings(texPack: ProceduralTexturePack): WorldBuildi
   pskGroup.add(corral);
 
   // Automatic glass entrance sliding doors frame + overhead LED strip light bars
-  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.0, 0.14), new THREE.MeshPhysicalMaterial({ color: 0x7ec0d8, transparent: true, opacity: 0.42, roughness: 0.08 }));
+  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.0, 0.14), new THREE.MeshStandardMaterial({ color: 0x7ec0d8, transparent: true, opacity: 0.42, roughness: 0.1 }));
   doorGlass.position.set(0, 2.2, -1239.8);
   const stripMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xeef8ff, emissiveIntensity: 1.5 });
   for (const sx of [-18, -4, 10, 22]) {
@@ -1584,7 +1584,7 @@ export function buildWorldBuildings(texPack: ProceduralTexturePack): WorldBuildi
   railRing.position.y = totalRise + 1.15;
   const glassDrum = new THREE.Mesh(
     new THREE.CylinderGeometry(3.2, 3.2, 3.8, 16, 1, true),
-    new THREE.MeshPhysicalMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.4, roughness: 0.08, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.4, roughness: 0.1, side: THREE.DoubleSide })
   );
   glassDrum.position.y = totalRise + 2.1;
   const domeRoof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.4, 16), new THREE.MeshStandardMaterial({ color: 0xba3128, roughness: 0.42 }));

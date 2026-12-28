@@ -291,7 +291,7 @@ export function createTerrainMaterial(
     color: 0xffffff,
     roughness: 0.90,
     metalness: 0.0,
-    envMapIntensity: 0.28,
+    envMapIntensity: 0.0,
   });
 
   mat.onBeforeCompile = (shader) => {

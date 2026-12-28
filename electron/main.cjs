@@ -1,6 +1,10 @@
 const {app, BrowserWindow, shell} = require('electron');
 const path = require('path');
 
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-webgl');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1280,

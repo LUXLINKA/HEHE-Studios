@@ -9,7 +9,7 @@ export interface VehicleRig {
   kind: VehicleKind;
   root: THREE.Group;
   bodyGroup: THREE.Group;
-  paintMaterials: THREE.MeshPhysicalMaterial[];
+  paintMaterials: THREE.MeshStandardMaterial[];
   steeringWheel: THREE.Group;
   hoodPivot?: THREE.Group;
   wheels: Array<{ steer: THREE.Group; spin: THREE.Group }>;
@@ -224,13 +224,11 @@ export function createVehicle(
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const paintMaterials: THREE.MeshPhysicalMaterial[] = [];
-  const mainPaint = new THREE.MeshPhysicalMaterial({
+  const paintMaterials: THREE.MeshStandardMaterial[] = [];
+  const mainPaint = new THREE.MeshStandardMaterial({
     color: new THREE.Color(colorHex),
-    metalness: kind === 'rusty' ? 0.08 : kind === 'ferndale' ? 0.56 : 0.32,
-    roughness: kind === 'rusty' ? 0.88 : kind === 'ferndale' ? 0.18 : 0.28,
-    clearcoat: kind === 'rusty' ? 0.0 : 1.0,
-    clearcoatRoughness: 0.13,
+    metalness: kind === 'rusty' ? 0.08 : kind === 'ferndale' ? 0.58 : 0.38,
+    roughness: kind === 'rusty' ? 0.88 : kind === 'ferndale' ? 0.2 : 0.28,
     map: kind === 'rusty' ? texPack.rustPatina : null,
   });
   paintMaterials.push(mainPaint);
@@ -309,7 +307,7 @@ export function createVehicle(
   const trimBlackMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.72, metalness: 0.18 });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.92 });
   const rimMat = new THREE.MeshStandardMaterial({ color: kind === 'rusty' ? 0x6b5e54 : 0xcbd0d6, metalness: 0.78, roughness: 0.26 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x263844, roughness: 0.08, metalness: 0.28, transparent: true, opacity: 0.58 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x263844, roughness: 0.12, metalness: 0.34, transparent: true, opacity: 0.58 });
   const interiorMat = new THREE.MeshStandardMaterial({ color: 0x2b2723, roughness: 0.88 });
   const seatMat = new THREE.MeshStandardMaterial({ color: kind === 'ferndale' ? 0x5c2220 : 0x453b31, roughness: 0.88 });
   const headlightMat = new THREE.MeshStandardMaterial({ color: 0xfff7e0, emissive: 0xffe4a0, emissiveIntensity: 0.2, roughness: 0.14 });
@@ -1394,7 +1392,7 @@ export function createVehicle(
 
   // ---- UNIVERSAL GT SKIN (aggressive rear GT wing spoiler + metallic crimson/gold GT stripes!) ----
   const gtSkinGroup = new THREE.Group();
-  const gtSkinMat = new THREE.MeshPhysicalMaterial({ color: 0x11151a, metalness: 0.65, roughness: 0.22, clearcoat: 1.0 });
+  const gtSkinMat = new THREE.MeshStandardMaterial({ color: 0x11151a, metalness: 0.68, roughness: 0.24 });
   if (kind !== 'moped' && kind !== 'tractor' && kind !== 'f1') {
     const wingY = kind === 'truck' ? 2.55 : kind === 'hayosiko' ? 2.25 : 1.08;
     const wingZ = kind === 'truck' ? -3.4 : kind === 'hayosiko' ? -2.18 : -1.86;
@@ -1540,12 +1538,12 @@ export function createMotorBoat(): MotorBoatRig {
   const hull = new THREE.Group();
   root.add(hull);
 
-  const whiteMat = new THREE.MeshPhysicalMaterial({ color: 0xf2eee4, roughness: 0.28, clearcoat: 0.65 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf2eee4, roughness: 0.3, metalness: 0.14 });
   const redStripeMat = new THREE.MeshStandardMaterial({ color: 0xa83226, roughness: 0.35 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x9b6b3e, roughness: 0.72 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.7 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0xd0d4da, metalness: 0.85, roughness: 0.22 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x6ea6c4, transparent: true, opacity: 0.48, roughness: 0.08 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x6ea6c4, transparent: true, opacity: 0.48, roughness: 0.12 });
   const motorMat = new THREE.MeshStandardMaterial({ color: 0x224c7a, roughness: 0.32, metalness: 0.4 });
 
   // Outer boat shell + pointed bow

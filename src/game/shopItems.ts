@@ -161,7 +161,7 @@ export function createShopItemMesh(spec: ShopItemSpec): THREE.Group {
     g.add(body, handle, crossX, spout);
   } else if (spec.id === 'beer') {
     // Classic Finnish amber glass beer bottle with neck, gold collar & white label
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3e19, roughness: 0.16, metalness: 0.08, clearcoat: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x6b3e19, roughness: 0.18, metalness: 0.12 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.16, 12), glassMat);
     body.position.y = 0.08;
     const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.044, 0.055, 12), glassMat);

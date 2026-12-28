@@ -392,11 +392,11 @@ export function buildDestinations(): DestinationsSystem {
   dubaiGroup.add(dSand);
 
   // Turquoise Gulf Lagoon & Promenade Deck
-  const gulfMat = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.12, metalness: 0.25 });
+  const gulfMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.14, metalness: 0.28 });
   const boulevMat = new THREE.MeshStandardMaterial({ color: 0xefe7d6, roughness: 0.55 });
-  const glassTowerMat = new THREE.MeshPhysicalMaterial({ color: 0x62a8cf, metalness: 0.85, roughness: 0.12 });
+  const glassTowerMat = new THREE.MeshStandardMaterial({ color: 0x62a8cf, metalness: 0.8, roughness: 0.16 });
   const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.16 });
-  const darkGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x264860, metalness: 0.82, roughness: 0.15 });
+  const darkGlassMat = new THREE.MeshStandardMaterial({ color: 0x264860, metalness: 0.78, roughness: 0.18 });
   const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.78, side: THREE.DoubleSide });
   const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.9 });
   mats.push(gulfMat, boulevMat, glassTowerMat, silverMat, darkGlassMat, palmLeafMat, palmTrunkMat);

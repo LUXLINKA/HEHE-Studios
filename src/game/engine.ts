@@ -448,6 +448,7 @@ export class SummerCarEngine {
   private lightCullTimer = 0;
   private pointerLocked = false;
   private isFullscreen = false;
+  private envTexture: THREE.Texture | null = null;
 
   // Sisu Boxing Studio live bout betting state
   private boxingState: BoxingState = {
@@ -561,13 +562,13 @@ export class SummerCarEngine {
   private lightningFlash = 0;
   private rainMesh: THREE.InstancedMesh;
   private rainOffsets: Float32Array;
-  private rainCount = 650;
+  private rainCount = 360;
   private leafMesh: THREE.InstancedMesh;
   private leafOffsets: Float32Array;
-  private leafCount = 140;
+  private leafCount = 70;
   private snowMesh: THREE.InstancedMesh;
   private snowOffsets: Float32Array;
-  private snowCount = 520;
+  private snowCount = 280;
 
   // Cousin's drunk green Fittan
   private fittanMesh: THREE.Group;
@@ -717,7 +718,7 @@ export class SummerCarEngine {
     })();
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: !this.isSoftwareGl && this.settings.graphicsPreset === 'ultra',
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -765,8 +766,10 @@ export class SummerCarEngine {
     this.camera.add(this.fpHand);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
+    // Skip expensive PMREM cubemap lookup on every PBR pixel for Low/Balanced (enabled on Ultra!)
+    this.scene.environment = this.graphicsPreset === 'ultra' ? this.envTexture : null;
 
     this.hemiLight = new THREE.HemisphereLight('#7d98c4', '#5c4b2e', 0.92);
     this.scene.add(this.hemiLight);
@@ -786,7 +789,7 @@ export class SummerCarEngine {
     this.sunLight.shadow.normalBias = 0.04;
     this.scene.add(this.sunLight, this.sunLight.target);
 
-    const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = this.graphicsPreset === 'low' ? 1 : this.graphicsPreset === 'ultra' ? Math.min(4, this.renderer.capabilities.getMaxAnisotropy()) : Math.min(2, this.renderer.capabilities.getMaxAnisotropy());
     this.texPack = createProceduralTextures(maxAniso);
 
     this.sky = createSkyDome();
@@ -1446,11 +1449,11 @@ export class SummerCarEngine {
     this.updateSnow(dt, px, focusY, pz);
     this.updateCamera(dt, cur);
 
-    // Update chunk LOD only when camera shifts > 4m for silky 120 FPS performance!
-    if (Math.hypot(this.camera.position.x - this.lastLodCamX, this.camera.position.z - this.lastLodCamZ) > 4.0) {
+    // Update chunk LOD only when camera shifts > 12m for silky high FPS!
+    if (Math.hypot(this.camera.position.x - this.lastLodCamX, this.camera.position.z - this.lastLodCamZ) > 12.0) {
       this.lastLodCamX = this.camera.position.x;
       this.lastLodCamZ = this.camera.position.z;
-      const qScale = this.graphicsPreset === 'low' ? 0.64 : this.graphicsPreset === 'balanced' ? 0.88 : 1.1;
+      const qScale = this.graphicsPreset === 'low' ? 0.65 : this.graphicsPreset === 'balanced' ? 0.85 : 1.15;
       this.foliage.updateChunkLOD(this.camera.position.x, this.camera.position.z, qScale);
     }
 
@@ -1595,7 +1598,8 @@ export class SummerCarEngine {
     this.sunLight.color.copy(lerpColorHex('#7f93c4', '#fff5de', Math.min(1, dayFactor * 1.2), _tmpCol));
     if (goldenFactor > 0.3 && stormAmt < 0.5) this.sunLight.color.lerp(_goldenSun, goldenFactor * 0.72);
 
-    this.hemiLight.intensity = 0.45 + dayFactor * 0.68 - stormAmt * 0.14 + this.lightningFlash * 1.2 + wAmt * 0.18;
+    const noEnvBoost = this.scene.environment ? 0.0 : 0.34;
+    this.hemiLight.intensity = 0.45 + noEnvBoost + dayFactor * 0.68 - stormAmt * 0.14 + this.lightningFlash * 1.2 + wAmt * 0.18;
     this.hemiLight.color.copy(lerpColorHex('#324269', '#94c0ea', dayFactor, _tmpCol)).lerp(_fogStormTint, stormAmt * 0.5);
     this.renderer.toneMappingExposure = 1.06 + (1 - dayFactor) * 0.25 + this.lightningFlash * 0.22;
 
@@ -3705,7 +3709,9 @@ export class SummerCarEngine {
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.renderer.shadowMap.autoUpdate = false;
+    this.scene.environment = preset === 'ultra' ? this.envTexture : null;
     this.foliage.setGrassVisible(preset !== 'low');
+    this.lastLodCamX = 99999; // force chunk LOD refresh on preset change
     this.renderer.setSize(this.container.clientWidth || window.innerWidth, Math.max(1, this.container.clientHeight || window.innerHeight));
   }
 
@@ -5375,6 +5381,7 @@ export class SummerCarEngine {
     this.shopItems.dispose();
     this.pskItems.dispose();
     this.texPack.dispose();
+    this.envTexture?.dispose();
     this.renderer.dispose();
     if (canvas.parentElement === this.container) this.container.removeChild(canvas);
   }

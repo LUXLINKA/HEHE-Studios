@@ -199,10 +199,10 @@ export function buildAirportsAndRamps(
     polygonOffset: true,
     polygonOffsetFactor: -2,
   });
-  const glassMat = new THREE.MeshPhysicalMaterial({
+  const glassMat = new THREE.MeshStandardMaterial({
     color: 0x6ea6c4,
-    roughness: 0.1,
-    metalness: 0.3,
+    roughness: 0.14,
+    metalness: 0.35,
     transparent: true,
     opacity: 0.58,
   });

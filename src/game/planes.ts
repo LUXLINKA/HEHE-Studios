@@ -410,22 +410,21 @@ export function createPlaneRig(
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const mainPaint = new THREE.MeshPhysicalMaterial({
+  const mainPaint = new THREE.MeshStandardMaterial({
     color: new THREE.Color(colorHex),
-    metalness: kind === 'jet' ? 0.35 : 0.18,
-    roughness: kind === 'biplane' ? 0.62 : 0.24,
-    clearcoat: kind === 'biplane' ? 0.2 : 0.9,
+    metalness: kind === 'jet' ? 0.42 : 0.24,
+    roughness: kind === 'biplane' ? 0.58 : 0.26,
   });
   const accentColor =
     kind === 'cessna' ? '#1d4ed8' :
     kind === 'cub' ? '#1f2428' :
     kind === 'extra' ? '#f5f4f0' :
     kind === 'biplane' ? '#e5d6aa' : '#d4a130';
-  const accentMat = new THREE.MeshPhysicalMaterial({ color: accentColor, roughness: 0.28, metalness: 0.25, clearcoat: 0.7 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.28, metalness: 0.3 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.16 });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x262b30, metalness: 0.6, roughness: 0.42 });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x16181a, roughness: 0.92 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x3b657d, roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.56 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x3b657d, roughness: 0.1, metalness: 0.38, transparent: true, opacity: 0.56 });
   const headlightMat = new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffe4a0, emissiveIntensity: 0.35 });
   const brakeMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0xef4444, emissiveIntensity: 0.2 });
   const navGreenMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.8 });

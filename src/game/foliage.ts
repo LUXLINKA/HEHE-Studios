@@ -321,18 +321,17 @@ export function buildFoliage(
   pineTrunkGeo.translate(0, 5.3, 0);
   const pineTrunkMat = new THREE.MeshLambertMaterial({ map: texPack.barkPine });
   const makeCluster = (ox: number, oy: number, oz: number, r: number, sy = 0.62) => {
-    const g = new THREE.DodecahedronGeometry(r, 1);
-    g.scale(1.18, sy, 1.06);
+    const g = new THREE.DodecahedronGeometry(r, 0);
+    g.scale(1.22, sy, 1.08);
     g.translate(ox, oy, oz);
     return g;
   };
   const pineCrownGeo = mergeGeometries([
-    makeCluster(0.0, 9.8, 0.0, 3.1, 0.56),
-    makeCluster(1.8, 8.7, 0.9, 2.35, 0.54),
-    makeCluster(-1.6, 8.4, -0.8, 2.45, 0.52),
-    makeCluster(-0.4, 7.6, 1.75, 2.1, 0.5),
-    makeCluster(1.1, 7.2, -1.65, 2.0, 0.5),
-    createCrossedFoliageGeo(4.8, 3.2, 7.4, 3, 0.25),
+    makeCluster(0.0, 9.8, 0.0, 3.25, 0.56),
+    makeCluster(1.8, 8.5, 0.9, 2.4, 0.54),
+    makeCluster(-1.6, 8.2, -0.8, 2.5, 0.52),
+    makeCluster(-0.2, 7.4, 1.65, 2.2, 0.5),
+    createCrossedFoliageGeo(4.8, 3.2, 7.4, 2, 0.25),
   ]);
   const pineFoliageMat = new THREE.MeshLambertMaterial({
     color: 0x3f6440,
@@ -402,8 +401,8 @@ export function buildFoliage(
   bTrunkGeo.translate(0, 3.9, 0);
   const bTrunkMat = new THREE.MeshLambertMaterial({ map: texPack.barkBirch });
   const bCrownGeo = mergeGeometries([
-    createCrossedFoliageGeo(5.6, 5.0, 3.2, 3, 0.34),
-    createCrossedFoliageGeo(4.8, 4.6, 5.1, 3, 0.28),
+    createCrossedFoliageGeo(5.6, 5.0, 3.2, 2, 0.34),
+    createCrossedFoliageGeo(4.8, 4.6, 5.1, 2, 0.28),
     createCrossedFoliageGeo(3.4, 3.4, 6.8, 2, 0.22),
   ]);
   const birchLeafMat = new THREE.MeshLambertMaterial({
@@ -497,7 +496,7 @@ export function buildFoliage(
     if (list.length === 0) continue;
     const rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, list.length);
     rockMesh.castShadow = false;
-    rockMesh.receiveShadow = true;
+    rockMesh.receiveShadow = false;
     list.forEach((p, i) => {
       dummy.position.set(p.x, p.y, p.z);
       dummy.rotation.set(rng() * 0.4, p.r, rng() * 0.4);
@@ -528,8 +527,8 @@ export function buildFoliage(
     lastCamZ = camZ;
     lastScale = qualityScale;
 
-    const fullSq = (820 * qualityScale) ** 2;
-    const farSq = (1480 * qualityScale) ** 2;
+    const fullSq = (480 * qualityScale) ** 2;
+    const farSq = (920 * qualityScale) ** 2;
 
     for (let i = 0; i < lodChunks.length; i++) {
       const ch = lodChunks[i];
@@ -548,8 +547,8 @@ export function buildFoliage(
         if (ch.grass) ch.grass.visible = false;
         if (ch.rocks) ch.rocks.visible = false;
       } else if (targetState === 1) {
-        // Distant chunk: light sparse silhouette load (only ~28% of pines, no birches/grass/rocks)!
-        const sparse = Math.max(1, Math.floor(ch.pineFull * 0.28));
+        // Distant chunk: light sparse silhouette load (only ~20% of pines, no birches/grass/rocks)!
+        const sparse = Math.max(1, Math.floor(ch.pineFull * 0.2));
         if (ch.pTrunks) {
           ch.pTrunks.visible = true;
           ch.pTrunks.count = sparse;
