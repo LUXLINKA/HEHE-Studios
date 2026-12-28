@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOXING_STUDIO, DUBAI_SPEC, MECCA_SPEC, getTerrainHeight } from './worldLayout';
+import { BOXING_STUDIO, DUBAI_SPEC, MECCA_SPEC, PSK_INTERIOR, PUB_NAPPO, SLEEP_BEDS, getTerrainHeight } from './worldLayout';
 
 export interface DestinationsSystem {
   group: THREE.Group;
@@ -651,6 +651,214 @@ export function buildDestinations(): DestinationsSystem {
   roof.position.y = 20.4;
   lookG.add(deck, roof);
   group.add(lookG);
+
+  // =========================================================================
+  // 5. PUB NAPPO — Iconic Finnish Village Pub next to Teimo's Shop! (x: 68, z: -38)
+  // =========================================================================
+  const pubG = new THREE.Group();
+  const pubY = getTerrainHeight(PUB_NAPPO.cx, PUB_NAPPO.cz);
+  pubG.position.set(PUB_NAPPO.cx, pubY, PUB_NAPPO.cz);
+  const pubWallMat = new THREE.MeshStandardMaterial({ color: 0x6b3a2e, roughness: 0.82 });
+  const pubWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b2f1c, roughness: 0.72 });
+  const pubFloorMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.78 });
+  const pubRoofMat = new THREE.MeshStandardMaterial({ color: 0x25282e, roughness: 0.72 });
+  const pubGoldMat = new THREE.MeshStandardMaterial({ color: 0xd4a63a, metalness: 0.82, roughness: 0.28 });
+  const pubSignTex = makeBannerTex('PUB NAPPO', 'COLD BEER · MILKS · SNACKS', '#241410', '#f6d27a', '#d97706');
+  const pubSignMat = new THREE.MeshStandardMaterial({ map: pubSignTex, emissive: new THREE.Color('#d97706'), emissiveIntensity: 0.55 });
+  mats.push(pubWallMat, pubWoodMat, pubFloorMat, pubRoofMat, pubGoldMat, pubSignMat);
+  texs.push(pubSignTex);
+
+  const pW = PUB_NAPPO.w;
+  const pD = PUB_NAPPO.d;
+  const pH = PUB_NAPPO.h;
+  const pubFloor = new THREE.Mesh(new THREE.BoxGeometry(pW, 0.22, pD), pubFloorMat);
+  pubFloor.position.y = 0.08;
+  pubFloor.receiveShadow = true;
+  const pubLeftW = new THREE.Mesh(new THREE.BoxGeometry(0.55, pH, pD), pubWallMat);
+  pubLeftW.position.set(-pW / 2, pH / 2, 0);
+  const pubRightW = pubLeftW.clone();
+  pubRightW.position.x = pW / 2;
+  const pubBackW = new THREE.Mesh(new THREE.BoxGeometry(pW, pH, 0.55), pubWallMat);
+  pubBackW.position.set(0, pH / 2, -pD / 2);
+  const pubFrontL = new THREE.Mesh(new THREE.BoxGeometry(5.4, pH, 0.55), pubWallMat);
+  pubFrontL.position.set(-4.8, pH / 2, pD / 2);
+  const pubFrontR = pubFrontL.clone();
+  pubFrontR.position.x = 4.8;
+  const pubDoorHeader = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.5, 0.65), pubWallMat);
+  pubDoorHeader.position.set(0, pH - 0.75, pD / 2);
+  const pubRoof = new THREE.Mesh(new THREE.BoxGeometry(pW + 1.2, 0.48, pD + 1.2), pubRoofMat);
+  pubRoof.position.y = pH + 0.24;
+  pubRoof.castShadow = true;
+  // Glowing neon PUB NAPPO sign mounted on front facade!
+  const pubSign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.45, 0.22), pubSignMat);
+  pubSign.position.set(0, pH + 0.95, pD / 2 + 0.35);
+  // Warm glowing side windows
+  const pubWinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.5, roughness: 0.2 });
+  mats.push(pubWinMat);
+  for (const wx of [-4.8, 4.8]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.14), pubWinMat);
+    win.position.set(wx, 2.0, pD / 2 + 0.28);
+    pubG.add(win);
+  }
+  pubG.add(pubFloor, pubLeftW, pubRightW, pubBackW, pubFrontL, pubFrontR, pubDoorHeader, pubRoof, pubSign);
+
+  // Interior bar counter, brass beer taps, barstools & stacked beer boxes!
+  const barDesk = new THREE.Mesh(new THREE.BoxGeometry(7.8, 1.15, 1.05), pubWoodMat);
+  barDesk.position.set(0, 0.68, -3.2);
+  const barTop = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.1, 1.28), new THREE.MeshStandardMaterial({ color: 0x261710, roughness: 0.28 }));
+  barTop.position.set(0, 1.28, -3.2);
+  pubG.add(barDesk, barTop);
+  for (const tx of [-1.2, -0.4, 0.4, 1.2]) {
+    const tapBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.45, 10), pubGoldMat);
+    tapBase.position.set(tx, 1.52, -3.15);
+    const tapHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.04), new THREE.MeshStandardMaterial({ color: 0x1a1d21 }));
+    tapHandle.position.set(tx, 1.82, -3.1);
+    pubG.add(tapBase, tapHandle);
+  }
+  const stoolMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.55 });
+  mats.push(stoolMat);
+  for (const sx of [-2.8, -1.4, 0, 1.4, 2.8]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 0.72, 10), pubGoldMat);
+    pole.position.set(sx, 0.44, -2.05);
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.1, 12), stoolMat);
+    seat.position.set(sx, 0.82, -2.05);
+    pubG.add(pole, seat);
+  }
+  // Friendly Bartender behind Pub Nappo counter
+  const btBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.2, 10), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 }));
+  btBody.position.set(0, 1.05, -4.2);
+  const btHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshStandardMaterial({ color: 0xe2b191, roughness: 0.65 }));
+  btHead.position.set(0, 1.86, -4.2);
+  pubG.add(btBody, btHead);
+
+  // Wooden booth tables + stacked beer boxes inside corner
+  for (const tx of [-4.6, 4.6]) {
+    const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 1.2), pubWoodMat);
+    tbl.position.set(tx, 0.84, 1.4);
+    const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.76, 8), pubWoodMat);
+    tLeg.position.set(tx, 0.45, 1.4);
+    pubG.add(tbl, tLeg);
+  }
+  const beerCrateMat = new THREE.MeshStandardMaterial({ color: 0x1b4f8c, roughness: 0.48 });
+  mats.push(beerCrateMat);
+  for (let s = 0; s < 3; s++) {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.34, 0.36), beerCrateMat);
+    crate.position.set(5.4, 0.35 + s * 0.35, -4.0);
+    pubG.add(crate);
+  }
+  // Vintage jukebox & dartboard
+  const juke = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.75, 0.62), new THREE.MeshStandardMaterial({ color: 0x92400e, emissive: 0xd97706, emissiveIntensity: 0.3 }));
+  juke.position.set(-5.8, 0.96, -4.1);
+  const dart = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 18), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 }));
+  dart.rotation.z = Math.PI / 2;
+  dart.position.set(-7.15, 1.9, 0.5);
+  const pubLight = new THREE.PointLight(0xffb85c, 4.2, 22, 1.2);
+  pubLight.position.set(0, 3.6, -0.5);
+  pubG.add(juke, dart, pubLight);
+  group.add(pubG);
+
+  // =========================================================================
+  // 6. INTERACTABLE BEDS (Homestead, Peräjärvi Apartments, Grandma's Cottage)
+  // =========================================================================
+  const bedFrameMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.78 });
+  const mattressMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.9 });
+  const duvetMat = new THREE.MeshStandardMaterial({ color: 0x2c5282, roughness: 0.85 });
+  const pillowMat = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.92 });
+  const lampShadeMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xfbbf24, emissiveIntensity: 0.55 });
+  mats.push(bedFrameMat, mattressMat, duvetMat, pillowMat, lampShadeMat);
+
+  SLEEP_BEDS.forEach((b) => {
+    const bg = new THREE.Group();
+    const gy = getTerrainHeight(b.x, b.z);
+    bg.position.set(b.x, gy, b.z);
+    bg.rotation.y = b.rotY;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.34, 2.2), bedFrameMat);
+    frame.position.y = 0.25;
+    const headboard = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.92, 0.14), bedFrameMat);
+    headboard.position.set(0, 0.56, -1.04);
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.2, 2.02), mattressMat);
+    mattress.position.set(0, 0.48, 0);
+    const duvet = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.14, 1.38), duvetMat);
+    duvet.position.set(0, 0.58, 0.32);
+    const pillowL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.38), pillowMat);
+    pillowL.position.set(-0.34, 0.62, -0.68);
+    const pillowR = pillowL.clone();
+    pillowR.position.x = 0.34;
+    const nightstand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.54, 0.46), bedFrameMat);
+    nightstand.position.set(1.06, 0.28, -0.78);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.28, 10), lampShadeMat);
+    lamp.position.set(1.06, 0.68, -0.78);
+    bg.add(frame, headboard, mattress, duvet, pillowL, pillowR, nightstand, lamp);
+    group.add(bg);
+  });
+
+  // =========================================================================
+  // 7. BETTER PSK SUPERMARKET UPGRADES (Coolers, Beer Pallets, Bakery, Fuel Canopy & Aisle Banners)
+  // =========================================================================
+  const pskExtraG = new THREE.Group();
+  const pskBaseY = getTerrainHeight(PSK_INTERIOR.counterX, PSK_INTERIOR.counterZ);
+  pskExtraG.position.set(0, pskBaseY, 0);
+
+  const pskBlueEx = new THREE.MeshStandardMaterial({ color: 0x14478e, roughness: 0.4, metalness: 0.25 });
+  const pskYelEx = new THREE.MeshStandardMaterial({ color: 0xffd42a, roughness: 0.35 });
+  const coolerGlow = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x7dd3fc, emissiveIntensity: 0.65, roughness: 0.15 });
+  const bakeryMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.68 });
+  mats.push(pskBlueEx, pskYelEx, coolerGlow, bakeryMat);
+
+  // Illuminated Dairy & Milk Cooler along back-left interior wall
+  const dairyCase = new THREE.Mesh(new THREE.BoxGeometry(8.8, 2.5, 0.9), pskBlueEx);
+  dairyCase.position.set(-22, 1.35, -1263.4);
+  const dairyGlass = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.85, 0.12), coolerGlow);
+  dairyGlass.position.set(-22, 1.48, -1262.9);
+  pskExtraG.add(dairyCase, dairyGlass);
+
+  // Pallet stacks of Beer Boxes inside PSK Beverage Wing!
+  for (let px = 0; px < 3; px++) {
+    for (let py = 0; py < 3; py++) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.46), beerCrateMat);
+      box.position.set(-14 + px * 0.78, 0.38 + py * 0.43, -1246);
+      pskExtraG.add(box);
+    }
+  }
+
+  // Fresh Bakery & Produce Counter inside right annex wing
+  const bakery = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.05, 1.8), bakeryMat);
+  bakery.position.set(20, 0.62, -1229);
+  const bakeryCanopy = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.25, 2.0), pskYelEx);
+  bakeryCanopy.position.set(20, 2.75, -1229);
+  pskExtraG.add(bakery, bakeryCanopy);
+
+  // Overhead Aisle Banners hanging from the PSK ceiling!
+  const banners: Array<{ text: string; sub: string; x: number; z: number; bg: string }> = [
+    { text: 'DAIRY & MILK', sub: 'Fresh Cold Cartons', x: -22, z: -1258, bg: '#1e40af' },
+    { text: 'BEER & DRINKS', sub: '24-Pack Beer Boxes', x: -12, z: -1247, bg: '#b45309' },
+    { text: 'FRESH BAKERY', sub: 'Rye Bread & Pulla', x: 20, z: -1230, bg: '#7c2d12' },
+    { text: 'AUTO & PARTS', sub: 'Satsuma Oils & Fluids', x: 20, z: -1254, bg: '#1e293b' },
+  ];
+  banners.forEach((bn) => {
+    const tex = makeBannerTex(bn.text, bn.sub, bn.bg, '#ffffff', '#ffd42a');
+    texs.push(tex);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: new THREE.Color(bn.bg), emissiveIntensity: 0.35 });
+    mats.push(mat);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.4, 0.14), mat);
+    board.position.set(bn.x, 5.5, bn.z);
+    pskExtraG.add(board);
+  });
+
+  // Outdoor PSK Fuel Canopy & Gas Islands (right of PSK parking apron!)
+  const canopyRoof = new THREE.Mesh(new THREE.BoxGeometry(16, 0.65, 9), pskBlueEx);
+  canopyRoof.position.set(-28, 5.2, -1210);
+  const canopyTrim = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.25, 9.2), pskYelEx);
+  canopyTrim.position.set(-28, 5.65, -1210);
+  pskExtraG.add(canopyRoof, canopyTrim);
+  for (const lx of [-34, -22]) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.2, 0.55), new THREE.MeshStandardMaterial({ color: 0xe5e7eb }));
+    col.position.set(lx, 2.6, -1210);
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.85, 0.7), pskYelEx);
+    pump.position.set(lx + 2.2, 0.92, -1210);
+    pskExtraG.add(col, pump);
+  }
+  group.add(pskExtraG);
 
   return {
     group,

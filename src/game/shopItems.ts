@@ -159,6 +159,35 @@ export function createShopItemMesh(spec: ShopItemSpec): THREE.Group {
     spout.rotation.z = -0.5;
     spout.position.set(0.11, 0.39, 0);
     g.add(body, handle, crossX, spout);
+  } else if (spec.id === 'beer') {
+    // Classic Finnish amber glass beer bottle with neck, gold collar & white label
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x6b3e19, roughness: 0.16, metalness: 0.08, clearcoat: 0.8 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.16, 12), glassMat);
+    body.position.y = 0.08;
+    const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.044, 0.055, 12), glassMat);
+    shoulder.position.y = 0.185;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.07, 10), glassMat);
+    neck.position.y = 0.245;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.018, 10), accentMat);
+    cap.position.y = 0.285;
+    const label = new THREE.Mesh(new THREE.CylinderGeometry(0.0465, 0.047, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.45 }));
+    label.position.y = 0.08;
+    const goldBand = new THREE.Mesh(new THREE.CylinderGeometry(0.0472, 0.0475, 0.018, 12), accentMat);
+    goldBand.position.y = 0.11;
+    g.add(body, shoulder, neck, cap, label, goldBand);
+  } else if (spec.id === 'beer_box') {
+    // Iconic Finnish 24-pack cardboard Beer Box with handle slot & stripes!
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.28), mainMat);
+    crate.position.y = 0.13;
+    const goldStripe = new THREE.Mesh(new THREE.BoxGeometry(0.426, 0.068, 0.286), accentMat);
+    goldStripe.position.y = 0.145;
+    const whiteBand = new THREE.Mesh(new THREE.BoxGeometry(0.424, 0.04, 0.284), new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.5 }));
+    whiteBand.position.y = 0.088;
+    const redSeal = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.29), new THREE.MeshStandardMaterial({ color: 0xc22727, roughness: 0.4 }));
+    redSeal.position.set(0, 0.145, 0);
+    const handleSlot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.292), new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.9 }));
+    handleSlot.position.set(0, 0.225, 0);
+    g.add(crate, goldStripe, whiteBand, redSeal, handleSlot);
   } else {
     // soda_pack (six-pack of cans in carrier)
     const carton = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.13, 0.19), mainMat);
@@ -271,6 +300,10 @@ const SHELF_STOCK_PLACEMENTS: SlotPlacement[] = [
   { id: 'soda_pack', x: 48.2, z: -45.4, yOff: 1.10, rotY: -1.57 },
   { id: 'soda_pack', x: 48.2, z: -44.2, yOff: 1.10, rotY: -1.57 },
   { id: 'soda_pack', x: 48.2, z: -43.0, yOff: 1.10, rotY: -1.57 },
+  { id: 'beer', x: 48.2, z: -41.9, yOff: 1.68, rotY: -1.57 },
+  { id: 'beer', x: 48.2, z: -41.1, yOff: 1.68, rotY: -1.57 },
+  { id: 'beer_box', x: 48.2, z: -42.0, yOff: 1.10, rotY: -1.57 },
+  { id: 'beer_box', x: 48.2, z: -40.7, yOff: 0.52, rotY: -1.57 },
   { id: 'motor_oil', x: 48.2, z: -42.2, yOff: 0.52, rotY: -1.57 },
   { id: 'motor_oil', x: 48.2, z: -41.2, yOff: 0.52, rotY: -1.57 },
   { id: 'coolant', x: 48.2, z: -45.4, yOff: 0.52, rotY: -1.57 },
@@ -444,6 +477,21 @@ export function buildPskWorldItems(): ShopWorldItems {
     { id: 'chocolate', x: -13.4, z: -1255.0, yOff: 1.28 },
     { id: 'energy_drink', x: -10.4, z: -1255.0, yOff: 1.28 },
     { id: 'coffee', x: -9.8, z: -1255.0, yOff: 1.28 },
+    // PSK Beer Boxes, Cold Beer & Extra Dairy Milk!
+    { id: 'beer_box', x: -27.5, z: -1262.7, yOff: 0.52 },
+    { id: 'beer_box', x: -25.2, z: -1262.7, yOff: 0.52 },
+    { id: 'beer_box', x: -22.9, z: -1262.7, yOff: 0.52 },
+    { id: 'beer_box', x: -20.6, z: -1262.7, yOff: 0.52 },
+    { id: 'beer', x: -28.0, z: -1262.7, yOff: 1.68 },
+    { id: 'beer', x: -27.1, z: -1262.7, yOff: 1.68 },
+    { id: 'beer', x: -30.7, z: -1260.4, yOff: 1.10, rotY: 1.57 },
+    { id: 'beer_box', x: -30.7, z: -1257.6, yOff: 0.52, rotY: 1.57 },
+    { id: 'beer_box', x: -30.7, z: -1255.0, yOff: 0.52, rotY: 1.57 },
+    { id: 'milk', x: -30.7, z: -1253.0, yOff: 1.68, rotY: 1.57 },
+    { id: 'milk', x: -30.7, z: -1250.2, yOff: 1.68, rotY: 1.57 },
+    { id: 'beer_box', x: 9.3, z: -1238.0, yOff: 0.52, rotY: 1.57 },
+    { id: 'beer', x: 9.3, z: -1235.0, yOff: 1.68, rotY: 1.57 },
+    { id: 'beer_box', x: 30.7, z: -1239.4, yOff: 0.52, rotY: -1.57 },
   ];
 
   pskPlacements.forEach((pl, i) => {

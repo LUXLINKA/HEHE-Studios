@@ -9,6 +9,8 @@ import {
   DeliveryJob,
   DestinationZone,
   FlightState,
+  FpsMode,
+  GameSettings,
   GraphicsPreset,
   HudSnapshot,
   InteractPrompt,
@@ -48,8 +50,10 @@ import {
   MECCA_SPEC,
   MOSQUE_SPEC,
   PSK_INTERIOR,
+  PUB_NAPPO,
   RACE_TRACK,
   SHOP_INTERIOR,
+  SLEEP_BEDS,
   VEHICLE_SPAWNS,
   WATER_LEVEL,
   WORLD_SIZE_X,
@@ -69,6 +73,7 @@ import {
   isInsideBoxingStudio,
   isInsideMosque,
   isInsidePSK,
+  isInsidePubNappo,
   isInsideShop,
   isOnAirportPad,
   isOnAirportRunway,
@@ -102,6 +107,52 @@ import {
 import { SoundEngine } from './audio';
 
 const STORAGE_KEY = 'kesajarvi_progress_v2';
+const SETTINGS_STORAGE_KEY = 'kesajarvi_settings_v1';
+
+const DEFAULT_SETTINGS: GameSettings = {
+  vsyncEnabled: true,
+  maxFps: 120,
+  graphicsPreset: 'balanced',
+  resolutionScale: 1.0,
+  shadowsEnabled: true,
+  mouseSensitivity: 1.0,
+};
+
+function loadGameSettings(): GameSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const p = JSON.parse(raw) as Partial<GameSettings>;
+    const validFps = [0, 30, 45, 60, 90, 120] as const;
+    const validPresets: GraphicsPreset[] = ['low', 'balanced', 'ultra'];
+    return {
+      vsyncEnabled: typeof p.vsyncEnabled === 'boolean' ? p.vsyncEnabled : DEFAULT_SETTINGS.vsyncEnabled,
+      maxFps: validFps.includes(p.maxFps as (typeof validFps)[number]) ? (p.maxFps as GameSettings['maxFps']) : DEFAULT_SETTINGS.maxFps,
+      graphicsPreset: validPresets.includes(p.graphicsPreset as GraphicsPreset) ? (p.graphicsPreset as GraphicsPreset) : DEFAULT_SETTINGS.graphicsPreset,
+      resolutionScale: typeof p.resolutionScale === 'number' ? Math.max(0.5, Math.min(1.5, p.resolutionScale)) : DEFAULT_SETTINGS.resolutionScale,
+      shadowsEnabled: typeof p.shadowsEnabled === 'boolean' ? p.shadowsEnabled : DEFAULT_SETTINGS.shadowsEnabled,
+      mouseSensitivity: typeof p.mouseSensitivity === 'number' ? Math.max(0.3, Math.min(2.5, p.mouseSensitivity)) : DEFAULT_SETTINGS.mouseSensitivity,
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveGameSettings(s: GameSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(s));
+  } catch {
+    // ignore
+  }
+}
+
+function hasSavedGame(): boolean {
+  try {
+    return Boolean(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
 
 const DEFAULT_VEHICLE_FUELS: Record<string, number> = {
   kallio: 88,
@@ -118,6 +169,11 @@ const DEFAULT_VEHICLE_FUELS: Record<string, number> = {
   ruscko: 58,
   svoboda: 72,
   tractor: 66,
+  corris: 82,
+  manta: 90,
+  pickup: 86,
+  cabrio: 78,
+  hatch: 84,
   plane_cessna: 100,
   plane_cub: 100,
   plane_extra: 100,
@@ -376,6 +432,23 @@ export class SummerCarEngine {
   private satsumaSkinName: string = loadSavedSatsumaSkin().fileName || 'template_80b49b6a.png';
   private satsumaHasCustomSkin = Boolean(loadSavedSatsumaSkin().dataUrl);
 
+  // Fatigue, Sleeping & Beer buzz + VSync / FPS Counter state
+  private fatigue = 10;
+  private sleeping = false;
+  private sleepTimer = 0;
+  private beerBuzzTimer = 0;
+  private settings: GameSettings = loadGameSettings();
+  private fpsMode: FpsMode = this.settings.vsyncEnabled ? 'vsync' : this.settings.maxFps === 60 ? '60' : this.settings.maxFps === 120 ? '120' : 'max';
+  private currentFps = 60;
+  private fpsFrames = 0;
+  private fpsAccum = 0;
+  private lastRenderMs = 0;
+  private shadowFrameCount = 0;
+  private cullableLights: THREE.PointLight[] = [];
+  private lightCullTimer = 0;
+  private pointerLocked = false;
+  private isFullscreen = false;
+
   // Sisu Boxing Studio live bout betting state
   private boxingState: BoxingState = {
     active: false,
@@ -617,6 +690,8 @@ export class SummerCarEngine {
   private onPointerUpBound: () => void;
   private onContextLostBound: (e: Event) => void;
   private onContextRestoredBound: () => void;
+  private onPointerLockChangeBound: () => void;
+  private onFullscreenChangeBound: () => void;
 
   constructor(
     container: HTMLElement,
@@ -648,8 +723,10 @@ export class SummerCarEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.15));
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.graphicsPreset = this.settings.graphicsPreset;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : this.settings.resolutionScale);
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && this.settings.shadowsEnabled && this.graphicsPreset !== 'low';
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
     container.appendChild(this.renderer.domElement);
@@ -695,8 +772,9 @@ export class SummerCarEngine {
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight('#ffc578', 2.9);
-    this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.castShadow = !this.isSoftwareGl && this.settings.shadowsEnabled && this.graphicsPreset !== 'low';
+    const initShadowRes = this.graphicsPreset === 'ultra' ? 2048 : this.graphicsPreset === 'low' ? 512 : 1024;
+    this.sunLight.shadow.mapSize.set(initShadowRes, initShadowRes);
     const sd = 72;
     this.sunLight.shadow.camera.left = -sd;
     this.sunLight.shadow.camera.right = sd;
@@ -1002,7 +1080,18 @@ export class SummerCarEngine {
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
 
-    if (!this.isSoftwareGl) this.renderer.compile(this.scene, this.camera);
+    // Collect all interior PointLights for distance culling so distant shaders run fast!
+    this.cullableLights = [];
+    this.scene.traverse((obj) => {
+      if ((obj as THREE.PointLight).isPointLight) {
+        this.cullableLights.push(obj as THREE.PointLight);
+      }
+    });
+    this.cullNearbyPointLights(startCar.x, startCar.z, true);
+    if (!this.isSoftwareGl) {
+      this.foliage.setGrassVisible(this.graphicsPreset !== 'low');
+      this.renderer.compile(this.scene, this.camera);
+    }
 
     this.onKeyDownBound = this.handleKeyDown.bind(this);
     this.onKeyUpBound = (e: KeyboardEvent) => this.keys.delete(e.code);
@@ -1025,6 +1114,14 @@ export class SummerCarEngine {
       this.webglLost = false;
       this.emitSnapshot();
     };
+    this.onPointerLockChangeBound = () => {
+      this.pointerLocked = document.pointerLockElement === this.renderer.domElement;
+      this.emitSnapshot();
+    };
+    this.onFullscreenChangeBound = () => {
+      this.isFullscreen = Boolean(document.fullscreenElement);
+      this.emitSnapshot();
+    };
 
     window.addEventListener('keydown', this.onKeyDownBound);
     window.addEventListener('keyup', this.onKeyUpBound);
@@ -1035,10 +1132,26 @@ export class SummerCarEngine {
     window.addEventListener('pointerup', this.onPointerUpBound);
     canvas.addEventListener('webglcontextlost', this.onContextLostBound);
     canvas.addEventListener('webglcontextrestored', this.onContextRestoredBound);
+    document.addEventListener('pointerlockchange', this.onPointerLockChangeBound);
+    document.addEventListener('fullscreenchange', this.onFullscreenChangeBound);
+    this.isFullscreen = Boolean(document.fullscreenElement);
 
     this.lastTime = performance.now();
     this.emitSnapshot();
     this.tick();
+  }
+
+  private cullNearbyPointLights(px: number, pz: number, force = false): void {
+    const _lp = _v1;
+    for (let i = 0; i < this.cullableLights.length; i++) {
+      const l = this.cullableLights[i];
+      l.getWorldPosition(_lp);
+      const dx = _lp.x - px;
+      const dz = _lp.z - pz;
+      const dSq = dx * dx + dz * dz;
+      const shouldBeOn = l.visible && !force ? dSq < 135 * 135 : dSq < 110 * 110;
+      if (l.visible !== shouldBeOn) l.visible = shouldBeOn;
+    }
   }
 
   private scheduleNextFrame(): void {
@@ -1061,21 +1174,61 @@ export class SummerCarEngine {
         }
       };
       this.frameId = window.setTimeout(poll, 5);
-    } else {
+    } else if (this.settings.vsyncEnabled || document.hidden) {
       this.frameId = requestAnimationFrame(() => this.tick());
+    } else {
+      const maxFps = this.settings.maxFps;
+      if (maxFps > 0) {
+        const targetMs = 1000 / maxFps;
+        const spent = performance.now() - this.lastRenderMs;
+        const waitMs = Math.max(0, Math.floor(targetMs - spent));
+        this.frameId = window.setTimeout(() => this.tick(), waitMs);
+      } else {
+        this.frameId = window.setTimeout(() => this.tick(), 0);
+      }
     }
   }
 
   private tick(): void {
     if (this.disposed) return;
     const now = performance.now();
+    // Respect VSync + Maximum FPS cap cleanly
+    if (!this.isSoftwareGl && this.settings.maxFps > 0 && this.settings.vsyncEnabled) {
+      const minMs = 1000 / this.settings.maxFps - 1.2;
+      if (now - this.lastRenderMs < minMs) {
+        this.scheduleNextFrame();
+        return;
+      }
+    }
+    this.lastRenderMs = now;
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
     this.lastTime = now;
     this.elapsed += dt;
 
-    // Continuous 24h Day-Night cycle
+    // Rolling FPS meter
+    this.fpsFrames++;
+    this.fpsAccum += dt;
+    if (this.fpsAccum >= 0.4) {
+      this.currentFps = Math.round(this.fpsFrames / this.fpsAccum);
+      this.fpsFrames = 0;
+      this.fpsAccum = 0;
+    }
+
+    // Smooth sleeping fade countdown
+    if (this.sleeping) {
+      this.sleepTimer -= dt;
+      if (this.sleepTimer <= 0) {
+        this.sleeping = false;
+      }
+    }
+    if (this.beerBuzzTimer > 0) {
+      this.beerBuzzTimer = Math.max(0, this.beerBuzzTimer - dt);
+    }
+
+    // Continuous 24h Day-Night cycle + gradual fatigue build
     if (this.started && this.dayCycleRunning && !this.modalOpen) {
       this.timeHours = (this.timeHours + dt * 0.04) % 24;
+      this.fatigue = Math.min(100, this.fatigue + dt * 0.16);
     }
 
     // Weighted automatic weather cycle: CLEAR has highest chance (~62%), shifts much more rarely!
@@ -1316,6 +1469,30 @@ export class SummerCarEngine {
     this.sky.mesh.position.copy(this.camera.position);
 
     if (this.beaconGroup.visible) this.beaconGroup.children[1].rotation.z += dt * 0.6;
+
+    // Distance-cull distant interior PointLights every ~0.35s for a big FPS win
+    this.lightCullTimer += dt;
+    if (this.lightCullTimer >= 0.35) {
+      this.lightCullTimer = 0;
+      this.cullNearbyPointLights(this.camera.position.x, this.camera.position.z);
+    }
+
+    // Dynamic far plane: tight on ground for higher FPS, full view when flying a plane
+    const wantFar = this.inCar && cur.planeRig ? 5200 : this.graphicsPreset === 'low' ? 2400 : this.graphicsPreset === 'balanced' ? 3400 : 4800;
+    if (this.camera.far !== wantFar) {
+      this.camera.far = wantFar;
+      this.camera.updateProjectionMatrix();
+    }
+
+    // Throttle shadow map rebuilds on Balanced/Low for noticeably better FPS!
+    this.shadowFrameCount++;
+    if (this.settings.shadowsEnabled && this.graphicsPreset !== 'low' && !this.isSoftwareGl) {
+      if (this.graphicsPreset === 'ultra') {
+        this.renderer.shadowMap.needsUpdate = true;
+      } else if (this.shadowFrameCount % 4 === 0) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
 
     this.renderer.render(this.scene, this.camera);
     this.snapshotAccum += dt;
@@ -2402,6 +2579,7 @@ export class SummerCarEngine {
     const insideAny =
       this.zone !== 'finland' ||
       isInsideShop(nx, nz) ||
+      isInsidePubNappo(nx, nz) ||
       isInsidePSK(nx, nz) ||
       isInsideBoxingStudio(nx, nz) ||
       isInsideApartment(nx, nz) ||
@@ -2427,7 +2605,7 @@ export class SummerCarEngine {
       this.footZ = nz;
     }
 
-    // Exact floor height: Mecca, Dubai, Shop, PSK, Boxing Studio, Apartments, Houses, Lighthouse, or exact surface!
+    // Exact floor height: Mecca, Dubai, Shop, Pub Nappo, PSK, Boxing Studio, Apartments, Houses, Lighthouse, or exact surface!
     let groundY = getDriveableSurfaceY(this.footX, this.footZ) + 0.04;
     if (this.zone === 'mecca') {
       groundY = MECCA_SPEC.baseY + 0.04;
@@ -2435,6 +2613,8 @@ export class SummerCarEngine {
       groundY = DUBAI_SPEC.baseY + 0.14;
     } else if (isInsideShop(this.footX, this.footZ)) {
       groundY = getTerrainHeight(SHOP_INTERIOR.counterX, SHOP_INTERIOR.counterZ) + 0.24;
+    } else if (isInsidePubNappo(this.footX, this.footZ)) {
+      groundY = getTerrainHeight(PUB_NAPPO.cx, PUB_NAPPO.cz) + 0.22;
     } else if (isInsidePSK(this.footX, this.footZ)) {
       groundY = getTerrainHeight(PSK_INTERIOR.counterX, PSK_INTERIOR.counterZ) + 0.22;
     } else if (isInsideBoxingStudio(this.footX, this.footZ)) {
@@ -2523,6 +2703,7 @@ export class SummerCarEngine {
     this.hitchhiking = false;
     this.ridingWith = null;
     this.sound.playDeathThud();
+    this.unlockPointer();
     this.emitSnapshot();
   }
 
@@ -2975,6 +3156,22 @@ export class SummerCarEngine {
       }
     }
 
+    // Inside Pub Nappo (Bartender counter!)
+    if (!this.inCar && !this.inBoat && isInsidePubNappo(this.footX, this.footZ)) {
+      if (Math.hypot(this.footX - PUB_NAPPO.barX, this.footZ - PUB_NAPPO.barZ) < 4.5) {
+        return { key: 'F', label: 'Pub Nappo Bar (Beer, Beer Box, Milk)', action: 'open_pub' };
+      }
+    }
+
+    // Interactable Beds (Homestead, Peräjärvi Apartments, Grandma's Cottage)
+    if (!this.inCar && !this.inBoat) {
+      for (const bed of SLEEP_BEDS) {
+        if (Math.hypot(this.footX - bed.x, this.footZ - bed.z) < 2.8) {
+          return { key: 'F', label: `Sleep in ${bed.label}`, action: 'sleep', targetId: bed.id };
+        }
+      }
+    }
+
     // Inside Giant PSK Supermarket!
     if (!this.inCar && !this.inBoat && isInsidePSK(this.footX, this.footZ)) {
       const distCounter = Math.hypot(this.footX - PSK_INTERIOR.counterX, this.footZ - PSK_INTERIOR.counterZ);
@@ -3102,16 +3299,29 @@ export class SummerCarEngine {
   private handleKeyDown(e: KeyboardEvent): void {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     this.keys.add(e.code);
-    if (!this.started || this.isDead) return;
 
-    if (e.code === 'Escape' && this.modalOpen) {
-      this.modalOpen = null;
-      this.onOpenModal(null);
+    // Allow ESC to exit Settings on Main Menu before game starts
+    if (!this.started) {
+      if (e.code === 'Escape' && this.modalOpen === 'settings') {
+        this.setModalOpen(null);
+      }
+      return;
+    }
+    if (this.isDead) return;
+
+    if (e.code === 'Escape') {
+      if (this.modalOpen === 'settings') {
+        this.setModalOpen('pause');
+      } else if (this.modalOpen) {
+        this.setModalOpen(null);
+      } else {
+        this.setModalOpen('pause');
+      }
       return;
     }
     if (e.code === 'KeyM') {
-      this.modalOpen = this.modalOpen === 'map' ? null : 'map';
-      this.onOpenModal(this.modalOpen);
+      const next: ActiveModal = this.modalOpen === 'map' ? null : 'map';
+      this.setModalOpen(next);
       return;
     }
     if (this.modalOpen) return;
@@ -3119,6 +3329,7 @@ export class SummerCarEngine {
     if (e.code === 'KeyE') this.toggleEnterCarOrBoat();
     else if (e.code === 'KeyF') this.triggerInteract();
     else if (e.code === 'KeyJ') this.swearAction();
+    else if (e.code === 'KeyN') this.cycleMusicTrack();
     else if (e.code === 'KeyX' && this.inCar && this.vehicles[this.activeVehicleIdx]?.planeRig) {
       const p = this.vehicles[this.activeVehicleIdx];
       p.flaps = ((p.flaps + 1) % 3) as 0 | 1 | 2;
@@ -3157,7 +3368,15 @@ export class SummerCarEngine {
   }
 
   private handlePointerDown(e: PointerEvent): void {
-    if (!this.started) return;
+    if (!this.started || this.modalOpen || this.isDead) return;
+    // Lock cursor into gameplay on canvas click if not locked yet
+    if (document.pointerLockElement !== this.renderer.domElement) {
+      this.lockPointer();
+    }
+    if (document.pointerLockElement === this.renderer.domElement && !this.inCar && !this.inBoat) {
+      this.performHitAction();
+      return;
+    }
     if (!this.inCar || this.cameraMode === 'orbit') {
       this.draggingLook = true;
       this.ptrDownX = e.clientX;
@@ -3169,6 +3388,21 @@ export class SummerCarEngine {
   }
 
   private handlePointerMove(e: PointerEvent): void {
+    if (!this.started || this.modalOpen || this.isDead) return;
+    const sens = this.settings.mouseSensitivity;
+    const locked = document.pointerLockElement === this.renderer.domElement;
+    if (locked) {
+      const dx = e.movementX || 0;
+      const dy = e.movementY || 0;
+      if (!this.inCar && !this.inBoat) {
+        this.footYaw -= dx * 0.0028 * sens;
+        this.footPitch = Math.max(-0.95, Math.min(0.88, this.footPitch - dy * 0.0024 * sens));
+      } else {
+        this.orbitYaw -= dx * 0.0034 * sens;
+        this.orbitPitch = Math.max(0.06, Math.min(1.05, this.orbitPitch + dy * 0.0028 * sens));
+      }
+      return;
+    }
     if (!this.draggingLook) return;
     const dx = e.clientX - this.lastPtrX;
     const dy = e.clientY - this.lastPtrY;
@@ -3176,11 +3410,11 @@ export class SummerCarEngine {
     this.lastPtrX = e.clientX;
     this.lastPtrY = e.clientY;
     if (!this.inCar && !this.inBoat) {
-      this.footYaw -= dx * 0.0055;
-      this.footPitch = Math.max(-0.9, Math.min(0.85, this.footPitch - dy * 0.0045));
+      this.footYaw -= dx * 0.0055 * sens;
+      this.footPitch = Math.max(-0.9, Math.min(0.85, this.footPitch - dy * 0.0045 * sens));
     } else {
-      this.orbitYaw -= dx * 0.006;
-      this.orbitPitch = Math.max(0.06, Math.min(1.05, this.orbitPitch + dy * 0.005));
+      this.orbitYaw -= dx * 0.006 * sens;
+      this.orbitPitch = Math.max(0.06, Math.min(1.05, this.orbitPitch + dy * 0.005 * sens));
     }
   }
 
@@ -3292,15 +3526,187 @@ export class SummerCarEngine {
     this.emitSnapshot();
   }
 
+  public lockPointer(): void {
+    try {
+      const req = this.renderer.domElement.requestPointerLock;
+      if (req) {
+        const res = req.call(this.renderer.domElement) as unknown as Promise<void> | undefined;
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch {
+      // iframe sandbox may reject pointer lock silently
+    }
+  }
+
+  public unlockPointer(): void {
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) {
+        document.exitPointerLock();
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   public startGame(): void {
     this.started = true;
+    this.modalOpen = null;
+    this.onOpenModal(null);
     this.sound.unlock();
     this.sound.playDoorClick();
+    this.lockPointer();
+    this.emitSnapshot();
+  }
+
+  public loadGame(): void {
+    this.progress = loadProgress();
+    this.season = this.progress.season === 'winter' ? 'winter' : 'summer';
+    this.foliage.setSeasonWinter(this.season === 'winter');
+    this.seasonRef.uSeason.value = this.season === 'winter' ? 1 : 0;
+    this.started = true;
+    this.isDead = false;
+    this.modalOpen = null;
+    this.onOpenModal(null);
+    this.sound.unlock();
+    this.sound.playDoorClick();
+    this.lockPointer();
+    this.showToast(`Loaded save · ${Math.round(this.progress.money)} mk`);
+    this.emitSnapshot();
+  }
+
+  public newGame(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    this.progress = {
+      ...DEFAULT_PROGRESS,
+      vehicleFuels: { ...DEFAULT_VEHICLE_FUELS },
+      vehicleW12: {},
+      vehicleGripTires: {},
+      vehicleRaceLivery: {},
+      vehicleGtWheels: {},
+      vehicleGtSteering: {},
+      vehicleGtSkin: {},
+      vehicleTrunk: {},
+    };
+    saveProgress(this.progress);
+    this.season = 'summer';
+    this.foliage.setSeasonWinter(false);
+    this.seasonRef.uSeason.value = 0;
+    this.weather = 'clear';
+    this.timeHours = 17.8;
+    this.fatigue = 10;
+    this.isDead = false;
+    this.deathCause = '';
+    this.inCar = true;
+    this.inBoat = false;
+    this.ridingWith = null;
+    this.activeVehicleIdx = 0;
+    const startCar = this.vehicles[0];
+    startCar.vx = 0;
+    startCar.vz = 0;
+    startCar.vy = 0;
+    startCar.x = 534;
+    startCar.z = -26;
+    startCar.y = getTerrainHeight(534, -26);
+    startCar.heading = -Math.PI * 0.5;
+    this.footX = 532;
+    this.footZ = -22;
+    this.footY = getTerrainHeight(532, -22) + 0.04;
+    this.headlights = false;
+    this.hoodOpen = false;
+    this.heldItemSpec = null;
+    this.heldItemPaid = false;
+    this.zone = 'finland';
+    this.policeUnit.wanted = false;
+    this.started = true;
+    this.modalOpen = null;
+    this.onOpenModal(null);
+    this.sound.unlock();
+    this.sound.playDoorClick();
+    this.lockPointer();
+    this.showToast('New game started at Kesäjärvi Homestead');
+    this.emitSnapshot();
+  }
+
+  public resumeGame(): void {
+    this.modalOpen = null;
+    this.onOpenModal(null);
+    this.lockPointer();
+    this.emitSnapshot();
+  }
+
+  public returnToMainMenu(): void {
+    saveProgress(this.progress);
+    this.started = false;
+    this.modalOpen = null;
+    this.onOpenModal(null);
+    this.keys.clear();
+    this.draggingLook = false;
+    this.unlockPointer();
     this.emitSnapshot();
   }
 
   public setModalOpen(modal: ActiveModal): void {
     this.modalOpen = modal;
+    this.onOpenModal(modal);
+    if (modal !== null) {
+      this.keys.clear();
+      this.draggingLook = false;
+      this.unlockPointer();
+    } else if (this.started && !this.isDead) {
+      this.lockPointer();
+    }
+    this.emitSnapshot();
+  }
+
+  public toggleFullscreen(): void {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      } else {
+        void document.documentElement.requestFullscreen?.().catch(() => {});
+      }
+    } catch {
+      // ignore if fullscreen blocked by browser/iframe
+    }
+  }
+
+  public updateSettings(partial: Partial<GameSettings>): void {
+    const prevPreset = this.settings.graphicsPreset;
+    const prevShadows = this.settings.shadowsEnabled;
+    const prevScale = this.settings.resolutionScale;
+    this.settings = { ...this.settings, ...partial };
+    saveGameSettings(this.settings);
+    this.graphicsPreset = this.settings.graphicsPreset;
+    this.fpsMode = this.settings.vsyncEnabled ? 'vsync' : this.settings.maxFps === 60 ? '60' : this.settings.maxFps === 120 ? '120' : 'max';
+
+    if (!this.isSoftwareGl && (prevPreset !== this.settings.graphicsPreset || prevShadows !== this.settings.shadowsEnabled || prevScale !== this.settings.resolutionScale)) {
+      this.applyGraphicsSettings();
+    } else if (prevPreset !== this.settings.graphicsPreset) {
+      this.foliage.setGrassVisible(this.settings.graphicsPreset !== 'low');
+    }
+    this.emitSnapshot();
+  }
+
+  private applyGraphicsSettings(): void {
+    const preset = this.settings.graphicsPreset;
+    const enableShadows = this.settings.shadowsEnabled && preset !== 'low' && !this.isSoftwareGl;
+    this.renderer.setPixelRatio(this.settings.resolutionScale);
+    this.renderer.shadowMap.enabled = enableShadows;
+    this.sunLight.castShadow = enableShadows;
+    if (enableShadows) {
+      const sz = preset === 'ultra' ? 2048 : 1024;
+      this.sunLight.shadow.mapSize.set(sz, sz);
+      this.sunLight.shadow.map?.dispose();
+      this.sunLight.shadow.map = null;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.renderer.shadowMap.autoUpdate = false;
+    this.foliage.setGrassVisible(preset !== 'low');
+    this.renderer.setSize(this.container.clientWidth || window.innerWidth, Math.max(1, this.container.clientHeight || window.innerHeight));
   }
 
   public cycleWeather(): void {
@@ -3409,6 +3815,7 @@ export class SummerCarEngine {
     this.progress.hunger = Math.max(40, this.progress.hunger);
     this.progress.thirst = Math.max(40, this.progress.thirst);
     this.showToast('Respawned safely at the Homestead');
+    this.lockPointer();
     this.emitSnapshot();
   }
 
@@ -3637,6 +4044,13 @@ export class SummerCarEngine {
         this.modalOpen = 'satsuma';
         this.onOpenModal('satsuma');
         break;
+      case 'open_pub':
+        this.modalOpen = 'pub';
+        this.onOpenModal('pub');
+        break;
+      case 'sleep':
+        this.sleepAtBed(p.targetId);
+        break;
       case 'repair':
         this.modalOpen = 'repair';
         this.onOpenModal('repair');
@@ -3796,34 +4210,76 @@ export class SummerCarEngine {
   }
 
   public setGraphicsPreset(preset: GraphicsPreset): void {
-    this.graphicsPreset = preset;
-    if (!this.isSoftwareGl) {
-      if (preset === 'low') {
-        this.renderer.setPixelRatio(0.85);
-        this.renderer.shadowMap.enabled = false;
-        this.sunLight.castShadow = false;
-        this.foliage.setGrassVisible(false);
-      } else if (preset === 'balanced') {
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.15));
-        this.renderer.shadowMap.enabled = true;
-        this.sunLight.castShadow = true;
-        this.sunLight.shadow.mapSize.set(1024, 1024);
-        this.sunLight.shadow.map?.dispose();
-        this.sunLight.shadow.map = null;
-        this.foliage.setGrassVisible(true);
-      } else {
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-        this.renderer.shadowMap.enabled = true;
-        this.sunLight.castShadow = true;
-        this.sunLight.shadow.mapSize.set(2048, 2048);
-        this.sunLight.shadow.map?.dispose();
-        this.sunLight.shadow.map = null;
-        this.foliage.setGrassVisible(true);
-      }
-      this.renderer.setSize(this.container.clientWidth || window.innerWidth, Math.max(1, this.container.clientHeight || window.innerHeight));
-    } else {
-      this.foliage.setGrassVisible(preset !== 'low');
+    this.updateSettings({ graphicsPreset: preset });
+  }
+
+  public cycleFpsMode(): void {
+    const order: FpsMode[] = ['vsync', '60', '120', 'max'];
+    const next = order[(order.indexOf(this.fpsMode) + 1) % order.length];
+    if (next === 'vsync') this.updateSettings({ vsyncEnabled: true, maxFps: 120 });
+    else if (next === '60') this.updateSettings({ vsyncEnabled: false, maxFps: 60 });
+    else if (next === '120') this.updateSettings({ vsyncEnabled: false, maxFps: 120 });
+    else this.updateSettings({ vsyncEnabled: false, maxFps: 0 });
+    const labels: Record<FpsMode, string> = {
+      vsync: 'VSync ON (Monitor Hz)',
+      '60': '60 FPS Cap',
+      '120': '120 FPS Cap',
+      max: 'Unlimited Max FPS',
+    };
+    this.showToast(`Frame pacing: ${labels[next]}`);
+  }
+
+  public sleepAtBed(bedId?: string): void {
+    const bed = SLEEP_BEDS.find((b) => b.id === bedId);
+    this.sleeping = true;
+    this.sleepTimer = 2.0;
+    const isNight = this.timeHours >= 20 || this.timeHours < 5;
+    this.timeHours = isNight ? 7.0 : (this.timeHours + 7.0) % 24;
+    this.fatigue = 0;
+    this.progress.stress = Math.max(0, this.progress.stress - 42);
+    this.progress.hunger = Math.max(12, this.progress.hunger - 12);
+    this.progress.thirst = Math.max(12, this.progress.thirst - 14);
+    this.updateDayNightLighting();
+    this.sound.playSalamChime();
+    this.setSubtitle(bed?.label ?? 'Bed', 'Slept well for 7 hours — fatigue cleared and refreshed!', 5.0);
+    saveProgress(this.progress);
+    this.emitSnapshot();
+  }
+
+  public buyPubItem(itemId: ShopItemId, drinkNow = false): void {
+    const spec = SHOP_ITEMS.find((s) => s.id === itemId);
+    if (!spec) return;
+    if (this.progress.money < spec.price) {
+      this.showToast(`Not enough mk for ${spec.name} (${spec.price} mk).`);
+      return;
     }
+    this.progress.money -= spec.price;
+    this.sound.playChime();
+    if (drinkNow) {
+      if (spec.thirstDelta) this.progress.thirst = Math.min(100, this.progress.thirst + spec.thirstDelta);
+      if (spec.hungerDelta) this.progress.hunger = Math.min(100, this.progress.hunger + spec.hungerDelta);
+      if (spec.stressDelta) this.progress.stress = Math.max(0, this.progress.stress + spec.stressDelta);
+      if (spec.category === 'smoke') this.progress.cigaretteCount += 5;
+      if (spec.id === 'coffee' || spec.id === 'energy_drink') this.fatigue = Math.max(0, this.fatigue - 28);
+      if (spec.id === 'beer' || spec.id === 'beer_box') {
+        this.beerBuzzTimer = spec.id === 'beer_box' ? 7 : 4;
+        this.setSubtitle('Pub Nappo Bartender', 'Kippis! Enjoy your cold one!', 3.8);
+      } else {
+        this.setSubtitle('Pub Nappo Bartender', `Here you go — fresh ${spec.name}!`, 3.5);
+      }
+      saveProgress(this.progress);
+      this.emitSnapshot();
+      return;
+    }
+    this.heldItemSpec = spec;
+    this.heldSlotId = null;
+    this.heldItemPaid = true;
+    this.clearSlot(this.fpHeldSlot);
+    const heldMesh = createShopItemMesh(spec);
+    heldMesh.scale.setScalar(0.95);
+    this.fpHeldSlot.add(heldMesh);
+    this.setSubtitle('Pub Nappo Bartender', `One ${spec.name} to go! G to drop, U to use.`, 4.2);
+    saveProgress(this.progress);
     this.emitSnapshot();
   }
 
@@ -3833,12 +4289,13 @@ export class SummerCarEngine {
     this.emitSnapshot();
   }
 
-  public warpTo(dest: 'home' | 'shop' | 'psk' | 'mosque' | 'lighthouse' | 'grandma' | 'repair' | 'apartments' | 'quarry' | 'highway' | 'sauna' | 'speedway' | 'efkj' | 'efva' | 'boxing' | 'lookout'): void {
+  public warpTo(dest: 'home' | 'shop' | 'pub' | 'psk' | 'mosque' | 'lighthouse' | 'grandma' | 'repair' | 'apartments' | 'quarry' | 'highway' | 'sauna' | 'speedway' | 'efkj' | 'efva' | 'boxing' | 'lookout'): void {
     this.zone = 'finland';
     const cur = this.vehicles[this.activeVehicleIdx];
     const spots = {
       home: { x: 534, z: -26, h: -Math.PI * 0.5 },
       shop: { x: 42, z: -22, h: Math.PI },
+      pub: { x: 68, z: -24, h: Math.PI },
       psk: { x: -16, z: -1208, h: Math.PI },
       mosque: { x: 1380, z: -984, h: Math.PI },
       lighthouse: { x: -1020, z: 234, h: Math.PI },
@@ -3858,7 +4315,7 @@ export class SummerCarEngine {
     this.inBoat = false;
     this.ridingWith = null;
     this.hitchhiking = false;
-    if (dest === 'lighthouse' || dest === 'grandma' || dest === 'mosque' || dest === 'efkj' || dest === 'efva' || dest === 'boxing' || dest === 'apartments') {
+    if (dest === 'lighthouse' || dest === 'grandma' || dest === 'mosque' || dest === 'efkj' || dest === 'efva' || dest === 'boxing' || dest === 'apartments' || dest === 'pub') {
       this.inCar = false;
       this.footX = s.x; this.footZ = s.z;
       const ap = isOnAirportPad(s.x, s.z, 20);
@@ -3870,6 +4327,8 @@ export class SummerCarEngine {
         this.showToast('Sisu Boxing Studio · Walk inside to bet on live matches!');
       } else if (dest === 'apartments') {
         this.showToast('Peräjärvi Apartments · Enter south lobby doorway!');
+      } else if (dest === 'pub') {
+        this.showToast('Pub Nappo · Walk inside for cold beer, beer boxes & milk!');
       }
     } else {
       cur.x = s.x; cur.z = s.z; cur.heading = s.h; cur.vx = 0; cur.vy = 0; cur.vz = 0; cur.airborne = false;
@@ -4297,6 +4756,11 @@ export class SummerCarEngine {
       if (cur) this.setVehicleFuel(cur.rig.id, this.getVehicleFuel(cur.rig.id) + spec.fuelDelta);
     }
     if (spec.id === 'coolant') this.engineTemp = Math.max(60, this.engineTemp - 24);
+    if (spec.id === 'coffee' || spec.id === 'energy_drink') this.fatigue = Math.max(0, this.fatigue - 28);
+    if (spec.id === 'beer' || spec.id === 'beer_box') {
+      this.beerBuzzTimer = spec.id === 'beer_box' ? 7 : 4;
+      this.showToast(spec.id === 'beer_box' ? 'Cracked open a cold beer from the 24-pack! Kippis!' : 'Cold Olut beer refreshed you! Kippis!');
+    }
     if (spec.category === 'smoke') this.progress.cigaretteCount += 5;
 
     if (spec.category === 'drink' || spec.category === 'eat') {
@@ -4868,6 +5332,16 @@ export class SummerCarEngine {
       musicTrack: this.musicTrack,
       inBoxingStudio: !this.inCar && !this.inBoat && isInsideBoxingStudio(this.footX, this.footZ),
       inApartment: !this.inCar && !this.inBoat && isInsideApartment(this.footX, this.footZ),
+      inPubNappo: !this.inCar && !this.inBoat && isInsidePubNappo(this.footX, this.footZ),
+      fatigue: Math.round(this.fatigue),
+      sleeping: this.sleeping,
+      fps: this.currentFps,
+      fpsMode: this.fpsMode,
+      hasSave: hasSavedGame(),
+      saveSummary: `${Math.round(this.progress.money)} mk · ${(Math.round(this.progress.odometerKm * 10) / 10).toFixed(1)} km`,
+      settings: { ...this.settings },
+      pointerLocked: this.pointerLocked,
+      isFullscreen: this.isFullscreen,
       raceNpcPos: this.raceNpcs.map((n) => ({ x: n.x, z: n.z, heading: n.heading })),
       droppedItemsPos: this.droppedItems.map((d) => ({ x: d.x, z: d.z })),
       airborne: Boolean(this.inCar && !cur.planeRig && cur.airborne),
@@ -4888,6 +5362,8 @@ export class SummerCarEngine {
     window.removeEventListener('pointerup', this.onPointerUpBound);
     canvas.removeEventListener('webglcontextlost', this.onContextLostBound);
     canvas.removeEventListener('webglcontextrestored', this.onContextRestoredBound);
+    document.removeEventListener('pointerlockchange', this.onPointerLockChangeBound);
+    document.removeEventListener('fullscreenchange', this.onFullscreenChangeBound);
 
     this.sound.dispose();
     this.buildings.dispose();

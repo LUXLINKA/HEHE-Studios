@@ -1,42 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Camera,
-  ChevronDown,
-  ChevronUp,
+  Beer,
   Clock,
-  CloudRain,
   Compass,
   Fuel,
-  Lightbulb,
-  Map as MapIcon,
-  Music,
+  Maximize2,
+  Minimize2,
   Pause,
   Plane,
   Play,
-  Radio,
+  Settings,
   ShieldAlert,
-  Snowflake,
-  Sun,
-  ThumbsUp,
   Trophy,
   Volume2,
   VolumeX,
-  Wind,
-  Wrench,
   X,
 } from 'lucide-react';
 import { SummerCarEngine } from './game/engine';
 import {
   ActiveModal,
   CAR_PARTS,
-  CameraMode,
   DELIVERY_JOBS,
   GraphicsPreset,
   HudSnapshot,
+  MaxFpsOption,
   MusicTrackId,
   PAINT_SWATCHES,
   SHOP_ITEMS,
-  TimeOfDay,
   WeatherMode,
 } from './game/types';
 import { WorldMap } from './components/WorldMap';
@@ -189,6 +179,23 @@ const INITIAL_SNAPSHOT: HudSnapshot = {
   musicTrack: 'off',
   inBoxingStudio: false,
   inApartment: false,
+  inPubNappo: false,
+  fatigue: 10,
+  sleeping: false,
+  fps: 60,
+  fpsMode: 'vsync',
+  hasSave: false,
+  saveSummary: '3000 mk · 0.0 km',
+  settings: {
+    vsyncEnabled: true,
+    maxFps: 120,
+    graphicsPreset: 'balanced',
+    resolutionScale: 1.0,
+    shadowsEnabled: true,
+    mouseSensitivity: 1.0,
+  },
+  pointerLocked: false,
+  isFullscreen: false,
   raceNpcPos: [],
   droppedItemsPos: [],
   airborne: false,
@@ -200,7 +207,6 @@ export function App() {
   const engineRef = useRef<SummerCarEngine | null>(null);
   const [snap, setSnap] = useState<HudSnapshot>(INITIAL_SNAPSHOT);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
-  const [dockOpen, setDockOpen] = useState(true);
   const [betSide, setBetSide] = useState<'red' | 'blue'>('red');
   const [betAmount, setBetAmount] = useState<number>(150);
 
@@ -231,9 +237,20 @@ export function App() {
 
   const panelBg = 'bg-[#121916]/88 border border-white/12 text-[#f3efe6]';
 
+  const hideCursor = snap.started && !activeModal && !snap.isDead;
+  const maxFpsOptions: Array<{ value: MaxFpsOption; label: string }> = [
+    { value: 30, label: '30' },
+    { value: 45, label: '45' },
+    { value: 60, label: '60' },
+    { value: 90, label: '90' },
+    { value: 120, label: '120' },
+    { value: 0, label: 'Unlimited' },
+  ];
+  const resOptions = [0.65, 0.85, 1.0, 1.25];
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#18221e]">
-      <div ref={mountRef} className="w-full h-full" />
+    <div className={`relative w-screen h-screen overflow-hidden bg-[#18221e] ${hideCursor ? 'cursor-none' : 'cursor-default'}`}>
+      <div ref={mountRef} className={`w-full h-full ${hideCursor ? 'cursor-none' : 'cursor-default'}`} />
 
       {/* Crash impact subtle red flash */}
       {snap.damageFlash > 0.02 && (
@@ -246,7 +263,7 @@ export function App() {
       {/* Subtle First-Person On-Foot Crosshair */}
       {snap.started && !snap.inCar && !snap.inBoat && !activeModal && (
         <div className="absolute inset-0 z-15 flex items-center justify-center pointer-events-none">
-          <div className="w-2 h-2 rounded-full bg-white/85 border border-black/50" />
+          <div className="w-1.5 h-1.5 rounded-full bg-white/85 border border-black/50" />
         </div>
       )}
 
@@ -259,51 +276,54 @@ export function App() {
         </div>
       )}
 
-      {/* LANDING OVERLAY */}
-      {!snap.started && (
-        <div className="absolute inset-0 z-30 flex flex-col justify-between p-8 md:p-12 pointer-events-none">
-          <div className="max-w-lg space-y-3 pointer-events-auto">
-            <h1 className="font-display text-6xl md:text-7xl font-bold tracking-tight leading-none text-[#f6f1e6] drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)]">
-              Kesäjärvi
-            </h1>
-            <p className="text-sm md:text-base text-[#f0eadc]/90 leading-relaxed drop-shadow-[0_1px_10px_rgba(0,0,0,0.55)]">
-              Expansive 12 km × 9 km Finnish countryside featuring two regional airports, 5 flyable hangar planes with full inside-cockpit dashboards, air tickets to Mecca &amp; Dubai, Sisu Boxing Studio betting, Poliisi patrols, enterable apartments &amp; PSK Supermarket, Ruscko, Svoboda, Tractor, soundtracks, and the secret F1 car.
-            </p>
-            <div className="pt-2 flex items-center gap-3">
+      {/* PC GAME MAIN MENU (Cursor visible until Load Game / New Game) */}
+      {!snap.started && activeModal !== 'settings' && (
+        <div className="absolute inset-0 z-30 flex items-center px-8 md:px-16 bg-gradient-to-r from-[#0e1411]/88 via-[#0e1411]/45 to-transparent">
+          <div className="w-full max-w-sm space-y-7">
+            <div className="space-y-2">
+              <div className="text-[11px] uppercase tracking-[0.28em] text-[#e5a93c] font-semibold">
+                Finnish Countryside Sim
+              </div>
+              <h1 className="font-display text-6xl md:text-7xl font-bold tracking-tight leading-none text-[#f6f1e6] drop-shadow-[0_3px_22px_rgba(0,0,0,0.55)]">
+                Kesäjärvi
+              </h1>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
               <button
-                onClick={() => engineRef.current?.startGame()}
-                className="px-6 py-3 rounded-md bg-[#e5a93c] text-[#141a17] font-semibold text-sm tracking-wide hover:bg-[#f0b952] transition-colors cursor-pointer whitespace-nowrap"
+                disabled={!snap.hasSave}
+                onClick={() => engineRef.current?.loadGame()}
+                className={`group w-full px-5 py-3.5 rounded-md text-left flex items-center justify-between transition-colors ${
+                  snap.hasSave
+                    ? 'bg-[#e5a93c] text-[#141a17] hover:bg-[#f0b952] cursor-pointer font-semibold'
+                    : 'bg-[#121916]/65 border border-white/10 text-[#7e807b] cursor-not-allowed'
+                }`}
               >
-                Start Driving
+                <span className="text-base tracking-wide">Load Game</span>
+                <span className={`text-[11px] font-mono-num ${snap.hasSave ? 'text-[#141a17]/75' : 'text-[#6c6e69]'}`}>
+                  {snap.hasSave ? snap.saveSummary : 'No save yet'}
+                </span>
               </button>
+
               <button
-                onClick={() => {
-                  engineRef.current?.startGame();
-                  openModal('map');
-                }}
-                className="px-4 py-3 rounded-md bg-[#121916]/80 border border-white/20 text-[#f3efe6] font-medium text-sm hover:border-white/40 transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => engineRef.current?.newGame()}
+                className="w-full px-5 py-3.5 rounded-md bg-[#121916]/85 border border-white/18 text-[#f3efe6] hover:bg-[#1a241f] hover:border-[#e5a93c]/65 text-left text-base font-semibold tracking-wide transition-colors cursor-pointer"
               >
-                Open World Map
+                New Game
+              </button>
+
+              <button
+                onClick={() => openModal('settings')}
+                className="w-full px-5 py-3 rounded-md bg-[#121916]/70 border border-white/12 text-[#d8d3c8] hover:bg-[#1a241f] hover:text-white text-left text-sm font-medium flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-[#e5a93c]" />
+                <span>Settings</span>
               </button>
             </div>
-          </div>
 
-          <div className="text-xs text-[#ebe5d8]/85 flex flex-wrap items-center gap-x-4 gap-y-1 drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]">
-            <span>WASD Drive / Pitch &amp; Roll</span>
-            <span aria-hidden="true">·</span>
-            <span>Shift / Ctrl Plane Throttle</span>
-            <span aria-hidden="true">·</span>
-            <span>X Flaps · G Gear</span>
-            <span aria-hidden="true">·</span>
-            <span>J Swear</span>
-            <span aria-hidden="true">·</span>
-            <span>Q Push · V Hit</span>
-            <span aria-hidden="true">·</span>
-            <span>E Enter / Exit</span>
-            <span aria-hidden="true">·</span>
-            <span>F Interact</span>
-            <span aria-hidden="true">·</span>
-            <span>M Map</span>
+            <div className="text-[11px] text-[#d6d0c3]/75 tracking-wide">
+              Press <span className="font-mono-num text-[#f3efe6]">ESC</span> during gameplay to pause and open settings.
+            </div>
           </div>
         </div>
       )}
@@ -336,12 +356,13 @@ export function App() {
                 onClick={() => openModal('map')}
               />
             </div>
-            {/* Hunger / Thirst / Stress Bars */}
+            {/* Hunger / Thirst / Stress / Fatigue Bars */}
             <div className={`px-2.5 py-2 rounded-md space-y-1.5 text-[10px] ${panelBg}`}>
               {[
                 { label: 'Hunger', value: snap.hunger, color: '#d98a2b' },
                 { label: 'Thirst', value: snap.thirst, color: '#38bdf8' },
                 { label: 'Stress', value: snap.stress, color: snap.stress > 65 ? '#e05548' : '#a78bfa' },
+                { label: 'Fatigue', value: snap.fatigue, color: snap.fatigue > 75 ? '#e05548' : '#94a3b8' },
               ].map((bar) => (
                 <div key={bar.label} className="flex items-center gap-2">
                   <span className="w-10 text-[#d4cfc3] font-medium">{bar.label}</span>
@@ -380,6 +401,10 @@ export function App() {
             <span className="font-mono-num text-[#e5a93c] font-semibold whitespace-nowrap">{snap.money} mk</span>
             <span aria-hidden="true" className="text-white/30">·</span>
             <span className="font-mono-num text-[#c8c3b8] whitespace-nowrap">{snap.odometerKm.toFixed(1)} km</span>
+            <span aria-hidden="true" className="text-white/30">·</span>
+            <span className={`font-mono-num font-semibold whitespace-nowrap ${snap.fps >= 55 ? 'text-[#4ade80]' : snap.fps >= 30 ? 'text-[#facc15]' : 'text-[#f87171]'}`}>
+              {snap.fps} FPS
+            </span>
           </div>
 
           {/* Notification Toast */}
@@ -564,184 +589,21 @@ export function App() {
             </div>
           )}
 
-          {/* Collapsible Bottom Control Dock */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center max-w-[94vw]">
-            <button
-              onClick={() => setDockOpen((v) => !v)}
-              className={`px-3 py-1 rounded-t-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer border-b-0 ${panelBg}`}
-            >
-              {dockOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-              <span>{dockOpen ? 'Hide' : 'Controls'}</span>
-            </button>
-
-            {dockOpen && (
-              <div className={`px-2.5 py-2 rounded-lg flex items-center gap-2 overflow-x-auto max-w-[92vw] ${panelBg}`}>
-                <div className="flex items-center gap-0.5 bg-black/25 p-0.5 rounded-md shrink-0">
-                  {(['morning', 'noon', 'golden', 'night'] as TimeOfDay[]).map((tod) => (
-                    <button
-                      key={tod}
-                      onClick={() => engineRef.current?.setTimeOfDay(tod)}
-                      className={`px-2.5 py-1 text-[11px] font-medium rounded capitalize cursor-pointer whitespace-nowrap transition-colors ${
-                        snap.timeOfDay === tod ? 'bg-[#e5a93c] text-[#141a17]' : 'text-[#d4cfc3] hover:text-white'
-                      }`}
-                    >
-                      {tod}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  onClick={() => engineRef.current?.toggleSeason()}
-                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    snap.season === 'winter' ? 'bg-[#bae6fd]/25 border border-[#7dd3fc]/50 text-[#e0f2fe]' : 'bg-white/8 hover:bg-white/15 text-[#f3efe6]'
-                  }`}
-                  title="Switch between Finnish Summer and Winter (snow & ice)"
-                >
-                  {snap.season === 'winter' ? <Snowflake className="w-3.5 h-3.5 text-[#7dd3fc]" /> : <Sun className="w-3.5 h-3.5 text-[#e5a93c]" />}
-                  <span>{snap.season === 'winter' ? 'Winter' : 'Summer'}</span>
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.cycleWeather()}
-                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    snap.weather !== 'clear' ? 'bg-[#3b82f6]/35 border border-[#60a5fa]/40 text-[#f3efe6]' : 'bg-white/8 hover:bg-white/15 text-[#f3efe6]'
-                  }`}
-                  title="Cycle weather (Clear / Rain / Fog Rain / Storm / Windstorm / Snow)"
-                >
-                  {snap.weather === 'windstorm' ? <Wind className="w-3.5 h-3.5" /> : snap.weather === 'snow' ? <Snowflake className="w-3.5 h-3.5" /> : <CloudRain className="w-3.5 h-3.5" />}
-                  <span>{weatherLabel(snap.weather)}</span>
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.toggleHitchhike()}
-                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    snap.hitchhiking ? 'bg-[#e5a93c] text-[#141a17]' : 'bg-white/8 hover:bg-white/15 text-[#f3efe6]'
-                  }`}
-                  title="Thumbs-up hitchhike (T) — Taxi rarely stops, Fittan always stops!"
-                >
-                  <ThumbsUp className="w-3.5 h-3.5" />
-                  <span>{snap.hitchhiking ? 'Waving' : 'Like (T)'}</span>
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.smokeCigarette()}
-                  className="px-2.5 py-1.5 rounded-md bg-white/8 hover:bg-white/15 text-[11px] font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  title="Smoke cigarette to reduce stress (K)"
-                >
-                  <span>Smoke ({snap.cigaretteCount})</span>
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.swearAction()}
-                  className="px-2.5 py-1.5 rounded-md bg-white/8 hover:bg-[#dc2626]/40 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
-                  title="Swear out loud to vent stress (J)"
-                >
-                  Swear (J)
-                </button>
-
-                {snap.inCar && (
-                  <button
-                    onClick={() => engineRef.current?.toggleCarRadio()}
-                    className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                      snap.carRadioOn ? 'bg-[#e5a93c] text-[#141a17]' : 'bg-white/8 hover:bg-white/15 text-[#f3efe6]'
-                    }`}
-                    title="Toggle car radio (B)"
-                  >
-                    <Radio className="w-3.5 h-3.5" />
-                    <span>Radio</span>
-                  </button>
-                )}
-
-                <button
-                  onClick={() => {
-                    const order: CameraMode[] = ['chase', 'cockpit', 'orbit'];
-                    engineRef.current?.setCameraMode(order[(order.indexOf(snap.cameraMode) + 1) % order.length]);
-                  }}
-                  className="px-2.5 py-1.5 rounded-md bg-white/8 hover:bg-white/15 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 capitalize"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>{snap.cameraMode}</span>
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.toggleHeadlights()}
-                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    snap.headlights ? 'bg-[#e5a93c] text-[#141a17]' : 'bg-white/8 hover:bg-white/15 text-[#f3efe6]'
-                  }`}
-                >
-                  <Lightbulb className="w-3.5 h-3.5" />
-                  <span>Lights</span>
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.toggleHood()}
-                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    snap.hoodOpen ? 'bg-[#e5a93c] text-[#141a17]' : 'bg-white/8 hover:bg-white/15 text-[#f3efe6]'
-                  }`}
-                >
-                  <Wrench className="w-3.5 h-3.5" />
-                  <span>Hood</span>
-                </button>
-
-                <button
-                  onClick={() => openModal('satsuma')}
-                  className="px-2.5 py-1.5 rounded-md bg-white/8 hover:bg-white/15 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
-                  title="Satsuma build & upgrade checklist"
-                >
-                  Satsuma {snap.satsumaParts.length}/8
-                </button>
-
-                <button
-                  onClick={() => openModal('ticket')}
-                  className="px-2.5 py-1.5 rounded-md bg-white/8 hover:bg-[#e5a93c] hover:text-[#141a17] text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                  title="Buy plane ticket to Mecca or Dubai"
-                >
-                  <Plane className="w-3.5 h-3.5" />
-                  <span>Flights</span>
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.cycleMusicTrack()}
-                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    snap.musicTrack !== 'off' ? 'bg-[#e5a93c]/25 border border-[#e5a93c]/50 text-[#f3efe6]' : 'bg-white/8 hover:bg-white/15 text-[#f3efe6]'
-                  }`}
-                  title="Cycle procedural soundtrack (Off / Folk / Synth / Chill / Oud)"
-                >
-                  <Music className="w-3.5 h-3.5 text-[#e5a93c]" />
-                  <span>{musicLabel(snap.musicTrack)}</span>
-                </button>
-
-                <button
-                  onClick={() => openModal('map')}
-                  className="px-2.5 py-1.5 rounded-md bg-white/8 hover:bg-white/15 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <MapIcon className="w-3.5 h-3.5" />
-                  <span>Map</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    const order: GraphicsPreset[] = ['low', 'balanced', 'ultra'];
-                    const next = order[(order.indexOf(snap.graphicsPreset) + 1) % order.length];
-                    engineRef.current?.setGraphicsPreset(next);
-                  }}
-                  className="px-2.5 py-1.5 rounded-md bg-white/8 hover:bg-white/15 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 capitalize"
-                  title="Cycle graphics quality (Low for max FPS)"
-                >
-                  {snap.graphicsPreset}
-                </button>
-
-                <button
-                  onClick={() => engineRef.current?.toggleMute()}
-                  className="p-1.5 rounded-md bg-white/8 hover:bg-white/15 cursor-pointer shrink-0"
-                  aria-label={snap.muted ? 'Unmute audio' : 'Mute audio'}
-                >
-                  {snap.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            )}
-          </div>
+          {/* Subtle bottom-left keybind whisper instead of an emulator toolbar */}
+          {!activeModal && (
+            <div className="absolute bottom-4 left-4 z-20 text-[10px] text-[#e6e0d2]/65 tracking-wide drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] pointer-events-none select-none">
+              ESC Menu · M Map · E Enter/Exit · F Interact · C Camera · L Lights · N Music
+            </div>
+          )}
         </>
+      )}
+
+      {/* SMOOTH SLEEPING FADE OVERLAY */}
+      {snap.sleeping && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/92 pointer-events-none transition-opacity duration-300">
+          <div className="font-display text-4xl font-bold tracking-wide text-[#f3efe6]">Sleeping…</div>
+          <div className="text-xs text-[#c8c3b8] mt-1">Resting for 7 hours · Fatigue cleared</div>
+        </div>
       )}
 
       {/* YOU DIED OVERLAY WHEN HIT BY A MOVING VEHICLE */}
@@ -805,6 +667,7 @@ export function App() {
                 ['lookout', 'Pinewood Lookout'],
                 ['speedway', 'Speedway'],
                 ['shop', "Teimo's Shop"],
+                ['pub', 'Pub Nappo'],
                 ['psk', 'PSK Supermarket'],
                 ['mosque', 'Mountain Mosque'],
                 ['lighthouse', 'Lighthouse'],
@@ -1231,6 +1094,354 @@ export function App() {
                   ? `Place ${betAmount} mk on ${betSide.toUpperCase()} (Win ${betAmount * 2} mk)`
                   : 'Not enough mk'}
             </button>
+          </div>
+        </div>
+      )}
+      {/* PUB NAPPO BAR MODAL */}
+      {activeModal === 'pub' && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-4" onClick={closeModal}>
+          <div className={`p-5 rounded-xl max-w-lg w-full space-y-4 ${panelBg}`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Beer className="w-5 h-5 text-[#e5a93c]" />
+                <div>
+                  <h2 className="font-display text-2xl font-bold leading-none">Pub Nappo</h2>
+                  <p className="text-xs text-[#b9b4a8] mt-1">
+                    Cold beer, 24-pack beer boxes, milk &amp; pub snacks · <span className="font-mono-num text-[#e5a93c]">{snap.money} mk</span>
+                  </p>
+                </div>
+              </div>
+              <button onClick={closeModal} className="p-1.5 rounded hover:bg-white/10 cursor-pointer" aria-label="Close pub">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+              {SHOP_ITEMS.filter((it) =>
+                ['beer', 'beer_box', 'milk', 'coffee', 'sausage', 'chips', 'cigarettes'].includes(it.id)
+              ).map((item) => {
+                const canAfford = snap.money >= item.price;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-lg bg-white/6 border border-white/10"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="w-4 h-4 rounded-sm border border-white/25 shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[#f6f1e6] truncate">
+                          {item.name} <span className="font-mono-num text-xs text-[#e5a93c] ml-1">{item.price} mk</span>
+                        </div>
+                        <div className="text-[11px] text-[#b9b4a8]">{item.effect}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        disabled={!canAfford}
+                        onClick={() => engineRef.current?.buyPubItem(item.id, true)}
+                        className={`px-2.5 py-1.5 rounded text-[11px] font-semibold whitespace-nowrap ${
+                          canAfford
+                            ? 'bg-[#e5a93c] text-[#141a17] hover:bg-[#f0b952] cursor-pointer'
+                            : 'bg-white/10 text-[#888] cursor-not-allowed'
+                        }`}
+                      >
+                        Use Now
+                      </button>
+                      <button
+                        disabled={!canAfford}
+                        onClick={() => {
+                          engineRef.current?.buyPubItem(item.id, false);
+                          closeModal();
+                        }}
+                        className={`px-2.5 py-1.5 rounded text-[11px] font-semibold whitespace-nowrap ${
+                          canAfford
+                            ? 'bg-white/12 text-[#f3efe6] hover:bg-white/22 cursor-pointer'
+                            : 'bg-white/8 text-[#888] cursor-not-allowed'
+                        }`}
+                      >
+                        Carry
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PAUSE MENU (ESC during gameplay) */}
+      {activeModal === 'pause' && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 p-4">
+          <div className={`p-6 rounded-xl max-w-md w-full space-y-5 ${panelBg}`}>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-3xl font-bold leading-none text-[#f6f1e6]">Paused</h2>
+                <p className="text-xs text-[#b9b4a8] mt-1">{snap.locationName} · {snap.money} mk · {snap.fps} FPS</p>
+              </div>
+              <button
+                onClick={() => engineRef.current?.resumeGame()}
+                className="p-1.5 rounded hover:bg-white/10 cursor-pointer"
+                aria-label="Resume game"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-2">
+              <button
+                onClick={() => engineRef.current?.resumeGame()}
+                className="w-full px-4 py-2.5 rounded-md bg-[#e5a93c] text-[#141a17] font-semibold text-sm hover:bg-[#f0b952] transition-colors cursor-pointer"
+              >
+                Resume Game
+              </button>
+              <button
+                onClick={() => openModal('settings')}
+                className="w-full px-4 py-2.5 rounded-md bg-white/10 hover:bg-white/18 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-[#e5a93c]" />
+                <span>Settings</span>
+              </button>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <button
+                  onClick={() => openModal('map')}
+                  className="px-3 py-2 rounded-md bg-white/8 hover:bg-white/16 text-xs font-medium cursor-pointer"
+                >
+                  World Map
+                </button>
+                <button
+                  onClick={() => openModal('ticket')}
+                  className="px-3 py-2 rounded-md bg-white/8 hover:bg-white/16 text-xs font-medium cursor-pointer"
+                >
+                  Air Tickets
+                </button>
+                <button
+                  onClick={() => openModal('satsuma')}
+                  className="px-3 py-2 rounded-md bg-white/8 hover:bg-white/16 text-xs font-medium cursor-pointer"
+                >
+                  Satsuma {snap.satsumaParts.length}/8
+                </button>
+              </div>
+              <button
+                onClick={() => engineRef.current?.returnToMainMenu()}
+                className="w-full px-4 py-2 rounded-md border border-white/12 hover:border-[#e05548]/60 hover:bg-[#e05548]/15 text-xs text-[#d4cfc3] hover:text-white transition-colors cursor-pointer mt-1"
+              >
+                Save &amp; Return to Main Menu
+              </button>
+            </div>
+
+            <div className="border-t border-white/10 pt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[#c8c3b8]">
+              <span><strong className="text-[#f3efe6] font-mono-num">WASD</strong> Move / Drive / Pitch</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">Mouse</strong> Look around</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">E / F</strong> Enter / Interact</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">C / L / O</strong> Cam / Lights / Hood</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">B / N</strong> Radio / Soundtrack</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">Q / V</strong> Push / Hit</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">T / K / J</strong> Hitch / Smoke / Swear</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">U / G / R</strong> Use / Drop / Road</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">Shift/Ctrl</strong> Plane Throttle</span>
+              <span><strong className="text-[#f3efe6] font-mono-num">X / G</strong> Flaps / Landing Gear</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SETTINGS MENU (accessible from Main Menu and Pause Menu) */}
+      {activeModal === 'settings' && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
+          <div className={`p-6 rounded-xl max-w-lg w-full max-h-[88vh] overflow-y-auto space-y-5 ${panelBg}`}>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-3xl font-bold leading-none text-[#f6f1e6]">Settings</h2>
+                <p className="text-xs text-[#b9b4a8] mt-1">Display, frame pacing, graphics &amp; world preferences</p>
+              </div>
+              <button
+                onClick={() => (snap.started ? openModal('pause') : closeModal())}
+                className="p-1.5 rounded hover:bg-white/10 cursor-pointer"
+                aria-label="Close settings"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Display & Frame Rate */}
+            <div className="space-y-3 border-t border-white/10 pt-4">
+              <div className="text-[11px] uppercase tracking-wider text-[#e5a93c] font-semibold">Display &amp; Performance</div>
+
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium">VSync</div>
+                  <div className="text-[11px] text-[#b9b4a8]">Sync frames to monitor refresh rate</div>
+                </div>
+                <button
+                  onClick={() => engineRef.current?.updateSettings({ vsyncEnabled: !snap.settings.vsyncEnabled })}
+                  className={`px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    snap.settings.vsyncEnabled ? 'bg-[#e5a93c] text-[#141a17]' : 'bg-white/10 text-[#d4cfc3] hover:bg-white/18'
+                  }`}
+                >
+                  {snap.settings.vsyncEnabled ? 'ON' : 'OFF'}
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium">Maximum FPS</span>
+                  <span className="font-mono-num text-xs text-[#e5a93c]">
+                    {snap.settings.maxFps === 0 ? 'Unlimited' : `${snap.settings.maxFps} FPS`} · Live {snap.fps}
+                  </span>
+                </div>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {maxFpsOptions.map((opt) => (
+                    <button
+                      key={opt.value}
+                      onClick={() => engineRef.current?.updateSettings({ maxFps: opt.value })}
+                      className={`py-1.5 rounded text-xs font-medium cursor-pointer transition-colors ${
+                        snap.settings.maxFps === opt.value
+                          ? 'bg-[#e5a93c] text-[#141a17] font-semibold'
+                          : 'bg-white/8 text-[#d4cfc3] hover:bg-white/16'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium">Fullscreen Mode</div>
+                  <div className="text-[11px] text-[#b9b4a8]">Toggle borderless fullscreen display</div>
+                </div>
+                <button
+                  onClick={() => engineRef.current?.toggleFullscreen()}
+                  className="px-3.5 py-1.5 rounded-md bg-white/10 hover:bg-white/18 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  {snap.isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  <span>{snap.isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}</span>
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-sm font-medium">Graphics Quality</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['low', 'balanced', 'ultra'] as GraphicsPreset[]).map((preset) => (
+                    <button
+                      key={preset}
+                      onClick={() => engineRef.current?.updateSettings({ graphicsPreset: preset })}
+                      className={`py-2 rounded text-xs font-medium capitalize cursor-pointer transition-colors ${
+                        snap.settings.graphicsPreset === preset
+                          ? 'bg-[#e5a93c] text-[#141a17] font-semibold'
+                          : 'bg-white/8 text-[#d4cfc3] hover:bg-white/16'
+                      }`}
+                    >
+                      {preset === 'low' ? 'Low (Max FPS)' : preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium">Resolution Scale</span>
+                  <span className="font-mono-num text-xs text-[#c8c3b8]">{snap.settings.resolutionScale.toFixed(2)}×</span>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {resOptions.map((scale) => (
+                    <button
+                      key={scale}
+                      onClick={() => engineRef.current?.updateSettings({ resolutionScale: scale })}
+                      className={`py-1.5 rounded text-xs font-medium font-mono-num cursor-pointer transition-colors ${
+                        Math.abs(snap.settings.resolutionScale - scale) < 0.01
+                          ? 'bg-[#e5a93c] text-[#141a17] font-semibold'
+                          : 'bg-white/8 text-[#d4cfc3] hover:bg-white/16'
+                      }`}
+                    >
+                      {scale.toFixed(2)}×
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium">Dynamic Shadows</div>
+                  <div className="text-[11px] text-[#b9b4a8]">Turn off for extra FPS on older GPUs</div>
+                </div>
+                <button
+                  onClick={() => engineRef.current?.updateSettings({ shadowsEnabled: !snap.settings.shadowsEnabled })}
+                  className={`px-4 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    snap.settings.shadowsEnabled ? 'bg-[#e5a93c] text-[#141a17]' : 'bg-white/10 text-[#d4cfc3] hover:bg-white/18'
+                  }`}
+                >
+                  {snap.settings.shadowsEnabled ? 'ON' : 'OFF'}
+                </button>
+              </div>
+            </div>
+
+            {/* Controls & Audio */}
+            <div className="space-y-3 border-t border-white/10 pt-4">
+              <div className="text-[11px] uppercase tracking-wider text-[#e5a93c] font-semibold">Controls &amp; Audio</div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium">Mouse Sensitivity</span>
+                  <span className="font-mono-num text-xs text-[#c8c3b8]">{snap.settings.mouseSensitivity.toFixed(1)}×</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.4}
+                  max={2.0}
+                  step={0.1}
+                  value={snap.settings.mouseSensitivity}
+                  onChange={(e) => engineRef.current?.updateSettings({ mouseSensitivity: Number(e.target.value) })}
+                  className="w-full accent-[#e5a93c] cursor-pointer"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-sm font-medium">Master Audio</span>
+                <button
+                  onClick={() => engineRef.current?.toggleMute()}
+                  className="px-3.5 py-1.5 rounded-md bg-white/10 hover:bg-white/18 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  {snap.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                  <span>{snap.muted ? 'Muted' : 'Active'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <button
+                  onClick={() => engineRef.current?.toggleSeason()}
+                  className="py-2 rounded bg-white/8 hover:bg-white/16 text-xs font-medium cursor-pointer"
+                >
+                  Season: {snap.season === 'winter' ? 'Winter' : 'Summer'}
+                </button>
+                <button
+                  onClick={() => engineRef.current?.cycleWeather()}
+                  className="py-2 rounded bg-white/8 hover:bg-white/16 text-xs font-medium cursor-pointer"
+                >
+                  Sky: {weatherLabel(snap.weather)}
+                </button>
+                <button
+                  onClick={() => engineRef.current?.cycleMusicTrack()}
+                  className="py-2 rounded bg-white/8 hover:bg-white/16 text-xs font-medium cursor-pointer"
+                >
+                  Music: {musicLabel(snap.musicTrack)}
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-1 flex justify-end">
+              <button
+                onClick={() => (snap.started ? openModal('pause') : closeModal())}
+                className="px-5 py-2 rounded-md bg-[#e5a93c] text-[#141a17] font-semibold text-sm hover:bg-[#f0b952] transition-colors cursor-pointer"
+              >
+                {snap.started ? 'Back to Pause' : 'Back to Menu'}
+              </button>
+            </div>
           </div>
         </div>
       )}

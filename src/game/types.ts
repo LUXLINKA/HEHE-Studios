@@ -1,9 +1,19 @@
 export type TimeOfDay = 'morning' | 'noon' | 'golden' | 'night';
 export type CameraMode = 'chase' | 'cockpit' | 'orbit';
 export type GraphicsPreset = 'low' | 'balanced' | 'ultra';
+export type FpsMode = 'vsync' | '60' | '120' | 'max';
+export type MaxFpsOption = 0 | 30 | 45 | 60 | 90 | 120;
+export interface GameSettings {
+  vsyncEnabled: boolean;
+  maxFps: MaxFpsOption;
+  graphicsPreset: GraphicsPreset;
+  resolutionScale: number;
+  shadowsEnabled: boolean;
+  mouseSensitivity: number;
+}
 export type WeatherMode = 'clear' | 'normal_rain' | 'foggy_rain' | 'heavy_rain' | 'windstorm' | 'snow';
 export type SeasonMode = 'summer' | 'winter';
-export type ActiveModal = null | 'shop' | 'repair' | 'garage' | 'mailbox' | 'map' | 'psk' | 'satsuma' | 'hood' | 'boxing' | 'ticket';
+export type ActiveModal = null | 'shop' | 'repair' | 'garage' | 'mailbox' | 'map' | 'psk' | 'satsuma' | 'hood' | 'boxing' | 'ticket' | 'pub' | 'pause' | 'settings';
 export type DestinationZone = 'finland' | 'mecca' | 'dubai';
 export type MusicTrackId = 'off' | 'folk' | 'synth' | 'chill' | 'desert';
 export type SurfaceType = 'asphalt' | 'gravel' | 'grass' | 'sand' | 'forest' | 'water' | 'tile';
@@ -20,6 +30,11 @@ export type VehicleKind =
   | 'ruscko'
   | 'svoboda'
   | 'tractor'
+  | 'corris'
+  | 'manta'
+  | 'pickup'
+  | 'cabrio'
+  | 'hatch'
   | 'cessna'
   | 'cub'
   | 'extra'
@@ -192,6 +207,8 @@ export const DELIVERY_JOBS: DeliveryJob[] = [
 export type ShopItemId =
   | 'coffee'
   | 'milk'
+  | 'beer'
+  | 'beer_box'
   | 'soda_pack'
   | 'sparkling_water'
   | 'energy_drink'
@@ -229,6 +246,8 @@ export interface ShopItemSpec {
 export const SHOP_ITEMS: ShopItemSpec[] = [
   { id: 'coffee', name: 'Hot Coffee', price: 25, effect: '+35% thirst, -22% stress', category: 'drink', color: '#f2ece0', accent: '#4e2f1d', thirstDelta: 35, stressDelta: -22 },
   { id: 'milk', name: 'Fresh Milk Carton', price: 22, effect: '+45% thirst, +12% hunger', category: 'drink', color: '#e9f0f5', accent: '#2c6aa0', thirstDelta: 45, hungerDelta: 12 },
+  { id: 'beer', name: 'Olut Beer Bottle', price: 14, effect: '+28% thirst, -24% stress', category: 'drink', color: '#6b3e19', accent: '#e8c456', thirstDelta: 28, stressDelta: -24 },
+  { id: 'beer_box', name: 'Beer Box (24-Pack)', price: 165, effect: '+80% thirst, -55% stress', category: 'drink', color: '#1b4f8c', accent: '#e5a93c', thirstDelta: 80, stressDelta: -55 },
   { id: 'soda_pack', name: 'Kola Six-Pack', price: 45, effect: '+65% thirst, -18% stress', category: 'drink', color: '#285f99', accent: '#e6ecf2', thirstDelta: 65, stressDelta: -18 },
   { id: 'sparkling_water', name: 'Vichy Mineral Water', price: 18, effect: '+42% thirst, -8% stress', category: 'drink', color: '#b7dce8', accent: '#1d5b7a', thirstDelta: 42, stressDelta: -8 },
   { id: 'energy_drink', name: 'ES Energy Can', price: 28, effect: '+38% thirst, -26% stress', category: 'drink', color: '#1b2836', accent: '#75e62f', thirstDelta: 38, stressDelta: -26 },
@@ -283,7 +302,9 @@ export interface InteractPrompt {
     | 'air_ticket'
     | 'salam'
     | 'pull_over'
-    | 'return_finland';
+    | 'return_finland'
+    | 'sleep'
+    | 'open_pub';
   targetId?: string;
 }
 
@@ -447,6 +468,16 @@ export interface HudSnapshot {
   musicTrack: MusicTrackId;
   inBoxingStudio: boolean;
   inApartment: boolean;
+  inPubNappo: boolean;
+  fatigue: number;
+  sleeping: boolean;
+  fps: number;
+  fpsMode: FpsMode;
+  hasSave: boolean;
+  saveSummary: string;
+  settings: GameSettings;
+  pointerLocked: boolean;
+  isFullscreen: boolean;
   raceNpcPos: Array<{ x: number; z: number; heading: number }>;
   droppedItemsPos: Array<{ x: number; z: number }>;
   airborne: boolean;

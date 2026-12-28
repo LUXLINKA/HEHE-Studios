@@ -60,7 +60,8 @@ export interface LandmarkSpec {
     | 'speedway'
     | 'airport'
     | 'boxing'
-    | 'lookout';
+    | 'lookout'
+    | 'pub';
   x: number;
   z: number;
   rotation: number;
@@ -454,8 +455,9 @@ export const LANDMARKS: LandmarkSpec[] = [
   { id: 'homestead', name: 'Homestead', kind: 'homestead', x: 520, z: -48, rotation: 0, flatRadius: 42, padHeight: 4.5 },
   { id: 'garage', name: 'Home Garage', kind: 'garage', x: 550, z: -42, rotation: 0, flatRadius: 24, padHeight: 4.5 },
 
-  // Central Village: Walk-in Teimo's Shop + Gas Canopy + Fleetari-style Repair Shop
+  // Central Village: Walk-in Teimo's Shop + Pub Nappo + Gas Canopy + Fleetari-style Repair Shop
   { id: 'shop', name: "Teimo's Kyläkauppa", kind: 'shop', x: 42, z: -38, rotation: 0, flatRadius: 38, padHeight: 3.8 },
+  { id: 'pub_nappo', name: 'Pub Nappo', kind: 'pub', x: 68, z: -38, rotation: 0, flatRadius: 24, padHeight: 3.8 },
   { id: 'gas', name: 'Kesä-Bensa Fuel', kind: 'gas', x: 14, z: -28, rotation: 0, flatRadius: 18, padHeight: 3.8 },
   { id: 'repair', name: 'Mäkelä Repair Shop', kind: 'repair', x: 112, z: 36, rotation: Math.PI, flatRadius: 34, padHeight: 3.8 },
 
@@ -1145,6 +1147,43 @@ export function isInsideBoxingStudio(x: number, z: number): boolean {
   );
 }
 
+export const PUB_NAPPO = {
+  cx: 68,
+  cz: -38,
+  w: 15,
+  d: 11,
+  h: 4.3,
+  baseY: 3.8,
+  doorX: 68,
+  doorZ: -32.5,
+  barX: 68,
+  barZ: -41.2,
+};
+
+export interface SleepBedSpec {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+}
+
+export const SLEEP_BEDS: SleepBedSpec[] = [
+  { id: 'bed_home', label: 'Homestead Bed', x: 523.8, y: 4.5, z: -58.0, rotY: 0 },
+  { id: 'bed_apt', label: 'Apartment Bed', x: -1534.5, y: 5.5, z: -158.0, rotY: Math.PI * 0.5 },
+  { id: 'bed_grandma', label: "Grandma's Guest Bed", x: 842.8, y: 6.8, z: -429.6, rotY: 0 },
+];
+
+export function isInsidePubNappo(x: number, z: number): boolean {
+  return (
+    x > PUB_NAPPO.cx - PUB_NAPPO.w * 0.48 &&
+    x < PUB_NAPPO.cx + PUB_NAPPO.w * 0.48 &&
+    z > PUB_NAPPO.cz - PUB_NAPPO.d * 0.48 &&
+    z < PUB_NAPPO.cz + PUB_NAPPO.d * 0.48
+  );
+}
+
 export function isInsideApartment(x: number, z: number): boolean {
   return (
     x > APARTMENT_INTERIOR.minX &&
@@ -1216,6 +1255,7 @@ export function getNearestLocationName(x: number, z: number): string {
   if (Math.hypot(x - MECCA_SPEC.cx, z - MECCA_SPEC.cz) < MECCA_SPEC.radius + 80) return 'Mecca · Al-Haram Sanctuary';
   if (Math.hypot(x - DUBAI_SPEC.cx, z - DUBAI_SPEC.cz) < DUBAI_SPEC.radius + 90) return 'Dubai · Marina Boulevard';
   if (isInsideShop(x, z)) return "Inside Teimo's Shop";
+  if (isInsidePubNappo(x, z)) return 'Inside Pub Nappo';
   if (isInsidePSK(x, z)) return 'Inside PSK Supermarket';
   if (isInsideMosque(x, z)) return 'Vuori Mountain Mosque';
   if (isInsideBoxingStudio(x, z)) return 'Sisu Boxing Studio';
@@ -1344,6 +1384,12 @@ export const VEHICLE_SPAWNS: VehicleSpawnSpec[] = [
   { id: 'ruscko', name: 'Ruscko 1962 Wagon', kind: 'ruscko', x: 562, z: -30, heading: -Math.PI * 0.5, color: '#8fa382' },
   { id: 'svoboda', name: 'Svoboda 1300', kind: 'svoboda', x: 30, z: -18, heading: 0.4, color: '#d8cfb8' },
   { id: 'tractor', name: 'Valmet 502 Tractor', kind: 'tractor', x: -124, z: -912, heading: Math.PI * 0.5, color: '#cf4826' },
+  // 5 MORE drivable cars across Kesäjärvi!
+  { id: 'corris', name: 'Corris 1300 Deluxe', kind: 'corris', x: 76, z: -22, heading: -0.35, color: '#d6cbb8' },
+  { id: 'manta', name: 'Manta Rally Coupe', kind: 'manta', x: -1870, z: 1098, heading: Math.PI * 0.5, color: '#1d4ed8' },
+  { id: 'pickup', name: 'Kuningas 4x4 Pickup', kind: 'pickup', x: 2992, z: -135, heading: -1.4, color: '#4a5d3b' },
+  { id: 'cabrio', name: 'Korsu Summer Cabrio', kind: 'cabrio', x: 16, z: -1208, heading: Math.PI * 0.5, color: '#b91c1c' },
+  { id: 'hatch', name: 'Pony GTI Hatchback', kind: 'hatch', x: -1512, z: -144, heading: 0.0, color: '#15803d' },
   // 5 Flyable Aircraft parked cleanly inside the open Airport Hangars ("garages")!
   { id: 'plane_cessna', name: 'Cessna 172 Skyhawk', kind: 'cessna', x: -3780, z: -1356, heading: Math.PI, color: '#f4f6f8' },
   { id: 'plane_cub', name: 'Piper Super Cub', kind: 'cub', x: -3740, z: -1356, heading: Math.PI, color: '#f2c12e' },
@@ -1382,6 +1428,13 @@ export const BUILDING_BOX_COLLIDERS: CollisionBox[] = [
   { x: 36.2, z: -35.2, hw: 3.6, hd: 0.6 },
   { x: 47.8, z: -35.2, hw: 3.6, hd: 0.6 },
   { x: 42, z: -45.8, hw: 4.6, hd: 0.7 },
+  // Hollow Pub Nappo walls (right next to Teimo's Shop! Open front doorway at z=-32.5, x ∈ [65.8, 70.2])
+  { x: 60.5, z: -38, hw: 0.55, hd: 5.7 },
+  { x: 75.5, z: -38, hw: 0.55, hd: 5.7 },
+  { x: 68, z: -43.5, hw: 7.7, hd: 0.55 },
+  { x: 63.1, z: -32.5, hw: 2.7, hd: 0.55 },
+  { x: 72.9, z: -32.5, hw: 2.7, hd: 0.55 },
+  { x: 68, z: -41.2, hw: 4.2, hd: 0.55 }, // wooden bar counter
   // Huge NON-SQUARE L-SHAPED PSK Supermarket hollow perimeter walls!
   //   Main hall: x ∈ [-32, 32], z ∈ [-1264, -1240]
   //   Front-right wing: x ∈ [8, 32], z ∈ [-1240, -1220]

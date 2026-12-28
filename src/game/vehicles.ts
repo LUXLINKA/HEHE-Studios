@@ -905,13 +905,38 @@ export function createVehicle(
       wheels.push(w);
     }
   } else {
-    // ---- SUPER-DETAILED KALLIO 1200, SATSUMA AMP, RUSCKO WAGON, SVOBODA SEDAN, OR RUSTY SEDAN ----
+    // ---- SUPER-DETAILED CLASSIC, RALLY, PICKUP, CABRIO, GTI HATCH, SATSUMA, RUSCKO & SVOBODA ----
     const isWagon = kind === 'ruscko';
     const isSvoboda = kind === 'svoboda';
-    cockpitEye = new THREE.Vector3(0.36, isWagon ? 1.36 : 1.32, -0.02);
-    radius = isWagon ? 2.25 : 2.15;
-    maxSpeedMs = kind === 'rusty' ? 24 : isWagon ? 28 : isSvoboda ? 30 : kind === 'satsuma' ? 35 : 33;
-    accel = kind === 'rusty' ? 9.5 : isWagon ? 10.6 : isSvoboda ? 11.4 : kind === 'satsuma' ? 13.5 : 12.8;
+    const isPickup = kind === 'pickup';
+    const isCabrio = kind === 'cabrio';
+    const isManta = kind === 'manta';
+    const isHatch = kind === 'hatch';
+    const isCorris = kind === 'corris';
+    cockpitEye = new THREE.Vector3(0.36, isWagon ? 1.36 : isPickup ? 1.48 : 1.32, -0.02);
+    radius = isWagon || isPickup ? 2.28 : 2.15;
+    maxSpeedMs =
+      kind === 'rusty' ? 24
+      : isWagon ? 28
+      : isSvoboda ? 30
+      : isCorris ? 32
+      : isPickup ? 31
+      : isCabrio ? 36
+      : isHatch ? 37
+      : isManta ? 41
+      : kind === 'satsuma' ? 35
+      : 33;
+    accel =
+      kind === 'rusty' ? 9.5
+      : isWagon ? 10.6
+      : isSvoboda ? 11.4
+      : isCorris ? 12.2
+      : isPickup ? 12.4
+      : isCabrio ? 14.2
+      : isHatch ? 14.8
+      : isManta ? 16.5
+      : kind === 'satsuma' ? 13.5
+      : 12.8;
 
     const sPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.9), shadowMat);
     sPlane.rotation.x = -Math.PI / 2;
@@ -932,18 +957,21 @@ export function createVehicle(
         ]
       : mainPaint;
     const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.54, 3.88), lowerBodyMat);
-    lowerBody.position.set(0, 0.72, 0);
+    lowerBody.position.set(0, isPickup ? 0.84 : 0.72, 0);
     lowerBody.castShadow = true;
     lowerBody.receiveShadow = true;
     const roofMat: THREE.Material | THREE.Material[] = satsumaPanelMats
       ? [mainPaint, mainPaint, satsumaPanelMats.roof, mainPaint, mainPaint, mainPaint]
       : mainPaint;
+    const roofLen = isWagon ? 2.68 : isPickup ? 1.15 : isHatch ? 2.25 : 2.02;
+    const roofZ = isWagon ? -0.66 : isPickup ? 0.12 : isHatch ? -0.45 : -0.34;
     const cabinRoof = new THREE.Mesh(
-      new THREE.BoxGeometry(1.52, 0.095, kind === 'ruscko' ? 2.68 : 2.02),
+      new THREE.BoxGeometry(1.52, 0.095, roofLen),
       roofMat
     );
-    cabinRoof.position.set(0, 1.54, kind === 'ruscko' ? -0.66 : -0.34);
+    cabinRoof.position.set(0, isPickup ? 1.68 : 1.54, roofZ);
     cabinRoof.castShadow = true;
+    cabinRoof.visible = !isCabrio;
     bodyGroup.add(chassisBase, lowerBody, cabinRoof);
     // Retro roof cargo box & wood paneling accent on Ruscko 1962 Wagon
     if (kind === 'ruscko') {
@@ -961,6 +989,47 @@ export function createVehicle(
       const tealBand = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.14, 3.92), new THREE.MeshStandardMaterial({ color: 0x2f7d86, roughness: 0.35 }));
       tealBand.position.set(0, 0.68, 0);
       bodyGroup.add(tealBand);
+    }
+    if (isCorris) {
+      const redTrim = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.09, 3.92), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.38 }));
+      redTrim.position.set(0, 0.68, 0);
+      bodyGroup.add(redTrim);
+    }
+    if (isManta) {
+      const rallyYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.2 });
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 3.8), rallyYellow);
+      stripe.position.set(0, 1.59, -0.34);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.06, 0.28), trimBlackMat);
+      wing.position.set(0, 1.18, -1.84);
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.18), trimBlackMat);
+      wingL.position.set(-0.56, 1.06, -1.84);
+      const wingR = wingL.clone();
+      wingR.position.x = 0.56;
+      bodyGroup.add(stripe, wing, wingL, wingR);
+    }
+    if (isPickup) {
+      const bedMat = new THREE.MeshStandardMaterial({ color: 0x5c3e24, roughness: 0.85 });
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.48), bedMat);
+      bed.position.set(0, 1.12, -1.16);
+      const rollBar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.55, 0.08), chromeMat);
+      rollBar.position.set(0, 1.4, -0.52);
+      const bullBar = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.38, 0.09), trimBlackMat);
+      bullBar.position.set(0, 0.78, 2.08);
+      bodyGroup.add(bed, rollBar, bullBar);
+    }
+    if (isHatch) {
+      const redLine = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.045, 0.06), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 }));
+      redLine.position.set(0, 0.74, 1.98);
+      const rearSpoiler = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.07, 0.2), trimBlackMat);
+      rearSpoiler.position.set(0, 1.56, -1.56);
+      bodyGroup.add(redLine, rearSpoiler);
+    }
+    if (isCabrio) {
+      const wsTop = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.06, 0.09), chromeMat);
+      wsTop.position.set(0, 1.52, 0.52);
+      const foldTop = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 0.42), trimBlackMat);
+      foldTop.position.set(0, 1.06, -1.48);
+      bodyGroup.add(wsTop, foldTop);
     }
 
     // Interior contoured seats with headrests, dashboard with round dials, console, shifter, rear-view mirror
@@ -1345,6 +1414,9 @@ export function createVehicle(
   gtSkinGroup.visible = false;
   bodyGroup.add(gtSkinGroup);
 
+  if (spotLeft) spotLeft.visible = false;
+  if (spotRight) spotRight.visible = false;
+
   return {
     id,
     name,
@@ -1426,8 +1498,14 @@ export function createVehicle(
     },
     setHeadlights: (on: boolean) => {
       headlightMat.emissiveIntensity = on ? 2.8 : 0.2;
-      if (spotLeft) spotLeft.intensity = on ? 7.2 : 0;
-      if (spotRight) spotRight.intensity = on ? 7.2 : 0;
+      if (spotLeft) {
+        spotLeft.visible = on;
+        spotLeft.intensity = on ? 7.2 : 0;
+      }
+      if (spotRight) {
+        spotRight.visible = on;
+        spotRight.intensity = on ? 7.2 : 0;
+      }
     },
     setBraking: (on: boolean) => {
       brakeMat.emissiveIntensity = on ? 2.4 : 0.12;
